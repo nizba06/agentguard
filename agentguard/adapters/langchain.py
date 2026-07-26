@@ -83,7 +83,7 @@ def _message_text(content: Any) -> str:
     return str(content)
 
 
-class AgentGuardMiddleware(AgentMiddleware):  # type: ignore[misc]
+class AgentGuardMiddleware(AgentMiddleware):
     """LangChain agent middleware backed by an :class:`AgentGuard` firewall.
 
     Args:
@@ -127,12 +127,12 @@ class AgentGuardMiddleware(AgentMiddleware):  # type: ignore[misc]
     # User input inspection
     # ------------------------------------------------------------------
 
-    @hook_config(can_jump_to=["end"])  # type: ignore[untyped-decorator]
+    @hook_config(can_jump_to=["end"])
     def before_agent(self, state: AgentState, runtime: Any) -> dict[str, Any] | None:
         """Scan the newest human message before the agent loop starts."""
         return self._check_user_input(state)
 
-    @hook_config(can_jump_to=["end"])  # type: ignore[untyped-decorator]
+    @hook_config(can_jump_to=["end"])
     async def abefore_agent(self, state: AgentState, runtime: Any) -> dict[str, Any] | None:
         """Async variant of :meth:`before_agent`."""
         return self._check_user_input(state)

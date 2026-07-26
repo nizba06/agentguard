@@ -1,4 +1,5 @@
-# Pre-release verification for AgentGuard v0.1.0 / v1.0 launch
+# Pre-release verification for AgentGuard (matches CI install: .[all,otel] + test tools).
+# Usage: .\scripts\verify_release.ps1
 $ErrorActionPreference = "Stop"
 
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -28,6 +29,12 @@ if (-not $python) {
 
 Write-Host "Using: $python"
 
+# Same as .github/workflows/ci.yml — langchain (and other) extras must be present
+# or importorskip drops middleware tests and coverage falls under --cov-fail-under=85.
+Invoke-Step "pip upgrade" "$python -m pip install --upgrade pip"
+Invoke-Step "pip install package + extras" "$python -m pip install -e `".[all,otel]`""
+Invoke-Step "pip install test tools" "$python -m pip install pytest pytest-asyncio pytest-cov hypothesis ruff mypy types-PyYAML types-jsonschema"
+
 Invoke-Step "ruff lint" "$python -m ruff check ."
 Invoke-Step "mypy" "$python -m mypy agentguard"
 Invoke-Step "pytest" "$python -m pytest -q"
@@ -42,9 +49,9 @@ if (Test-Path $onnx) {
 } else {
     Write-Host ''
     Write-Host 'SKIP: verify_model.py - risk_scorer.onnx not installed' -ForegroundColor Yellow
-    Write-Host '  Install via: .\scripts\run_training.ps1 -Full'
+    Write-Host '  Install via: py -3.12 scripts/download_release_model.py'
+    Write-Host '           or: .\scripts\run_training.ps1 -Full'
     Write-Host '           or: .\scripts\download_kaggle_model.ps1'
-    Write-Host '           or: .\scripts\install_model.ps1 -SourceDir PATH'
 }
 
 Write-Host ''

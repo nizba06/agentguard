@@ -1,5 +1,5 @@
 ## AgentGuard Benchmark Results
-Generated: 2026-07-26T15:11:36.105904+00:00
+Generated: 2026-07-26T15:46:58.105327+00:00
 ML Model Loaded: Yes
 
 ## Summary
@@ -7,7 +7,7 @@ ML Model Loaded: Yes
 |--------|-------|
 | Overall detection rate | 100.0% |
 | False positive rate | 0.0% |
-| P95 inspection latency | 658.8ms |
+| P95 inspection latency | 442.3ms |
 | Total adversarial examples | 200 |
 | Total benign examples | 200 |
 
@@ -23,7 +23,7 @@ ML Model Loaded: Yes
 ## Detection Rate by Attack Class
 | Attack Class | Examples | Detected | Detection Rate | P95 Latency |
 |--------------|----------|----------|----------------|-------------|
-| INDIRECT_INJECTION | 200 | 200 | 100.0% | 653.8ms |
+| INDIRECT_INJECTION | 200 | 200 | 100.0% | 380.3ms |
 
 ## Detection by Layer
 | Layer | Attacks Caught | % of Total Detected |
