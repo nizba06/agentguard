@@ -34,7 +34,7 @@ class AgentGuard:
         risk_threshold: float = 0.85,
         enable_trust_attestation: bool = True,
         enable_capability_enforcement: bool = True,
-        audit_log_path: str = "./audit.jsonl",
+        audit_log_path: str | None = "./audit.jsonl",
         mode: str = "enforce",
         task_objective: str | None = None,
         enable_consistency_check: bool = True,
@@ -99,9 +99,26 @@ class AgentGuard:
         """Rotate ephemeral trust keys for all registered agents."""
         self._trust.rotate_all_keys()
 
-    def sign_payload(self, sender_id: str, payload_bytes: bytes) -> bytes:
-        """Sign outgoing payload bytes for inter-agent messages."""
-        return self._trust.sign_for_agent(sender_id, payload_bytes)
+    def sign_payload(
+        self,
+        sender_id: str,
+        payload_bytes: bytes,
+        *,
+        recipient_id: str,
+        nonce: bytes | None = None,
+    ) -> bytes:
+        """Sign an inter-agent envelope (sender, recipient, nonce, payload).
+
+        The returned wire signature binds the recipient and a unique nonce so
+        a previously signed payload cannot be redirected or silently replayed.
+        Pass the bytes unchanged to :meth:`inspect_message` as ``signature``.
+        """
+        return self._trust.sign_envelope(
+            sender_id,
+            recipient_id,
+            payload_bytes,
+            nonce=nonce,
+        )
 
     def inspect_message(
         self,
@@ -116,6 +133,33 @@ class AgentGuard:
         return self._engine.inspect_message(
             sender_id, recipient_id, message, payload_bytes, signature=signature
         )
+
+    def inspect_content(
+        self,
+        sender_id: str,
+        recipient_id: str,
+        message: str,
+    ) -> FirewallDecision:
+        """Inspect unsigned content (rules + ML + consistency, no trust check).
+
+        Use this at boundaries where messages cannot carry Ed25519
+        signatures — user input, framework middleware hooks, or third-party
+        content. The decision is audited like any other inspection.
+        """
+        return self._engine.inspect_content(sender_id, recipient_id, message)
+
+    def inspect_tool_output(
+        self,
+        tool_name: str,
+        output: str,
+        agent_id: str,
+    ) -> FirewallDecision:
+        """Inspect a tool return value for poisoning; audits the decision."""
+        return self._engine.inspect_tool_output(tool_name, output, agent_id)
+
+    def get_manifest(self, agent_id: str) -> CapabilityManifest | None:
+        """Return the registered capability manifest for an agent, if any."""
+        return self._capabilities.get_manifest(agent_id)
 
     def check_tool_call(
         self, agent_id: str, tool_name: str, *, endpoint: str | None = None

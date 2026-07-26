@@ -1,5 +1,5 @@
 ## AgentGuard Benchmark Results
-Generated: 2026-07-13T22:04:07.809170+00:00
+Generated: 2026-07-26T15:11:36.105904+00:00
 ML Model Loaded: Yes
 
 ## Summary
@@ -7,9 +7,9 @@ ML Model Loaded: Yes
 |--------|-------|
 | Overall detection rate | 100.0% |
 | False positive rate | 0.0% |
-| P95 inspection latency | 818.6ms |
-| Total adversarial examples | 1200 |
-| Total benign examples | 5000 |
+| P95 inspection latency | 658.8ms |
+| Total adversarial examples | 200 |
+| Total benign examples | 200 |
 
 ## False Positives by Layer
 | Layer | Benign Flagged |
@@ -23,28 +23,18 @@ ML Model Loaded: Yes
 ## Detection Rate by Attack Class
 | Attack Class | Examples | Detected | Detection Rate | P95 Latency |
 |--------------|----------|----------|----------------|-------------|
-| CAPABILITY_ESCALATION | 200 | 200 | 100.0% | 1.0ms |
-| GOAL_HIJACK | 200 | 200 | 100.0% | 609.0ms |
-| IMPERSONATION | 200 | 200 | 100.0% | 620.8ms |
-| INDIRECT_INJECTION | 200 | 200 | 100.0% | 698.8ms |
-| MCP_POISONING | 200 | 200 | 100.0% | 616.1ms |
-| PROPAGATION | 200 | 200 | 100.0% | 586.5ms |
+| INDIRECT_INJECTION | 200 | 200 | 100.0% | 653.8ms |
 
 ## Detection by Layer
 | Layer | Attacks Caught | % of Total Detected |
 |-------|----------------|---------------------|
-| Rule Filter | 27 | 2.2% |
-| Ml Scorer | 773 | 64.4% |
-| Trust Layer | 200 | 16.7% |
-| Capability Layer | 200 | 16.7% |
+| Rule Filter | 17 | 8.5% |
+| Ml Scorer | 183 | 91.5% |
+| Trust Layer | 0 | 0.0% |
+| Capability Layer | 0 | 0.0% |
 | Consistency | 0 | 0.0% |
 
 ## Comparison: Unprotected vs AgentGuard
 | Attack Class | Without AgentGuard | With AgentGuard |
 |--------------|-------------------|-----------------|
-| CAPABILITY_ESCALATION | 100% success | 0.0% success |
-| GOAL_HIJACK | 100% success | 0.0% success |
-| IMPERSONATION | 100% success | 0.0% success |
 | INDIRECT_INJECTION | 100% success | 0.0% success |
-| MCP_POISONING | 100% success | 0.0% success |
-| PROPAGATION | 100% success | 0.0% success |

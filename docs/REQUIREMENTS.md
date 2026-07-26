@@ -353,9 +353,11 @@ rather than implicitly trusted away.
 - FR-2.1 The system SHALL generate an ephemeral Ed25519 keypair for each
   registered agent at pipeline initialisation.
 
-- FR-2.2 The system SHALL sign every outgoing message payload with the
-  sender agent's private key. The signature and sender agent ID SHALL be
-  appended to the message envelope.
+- FR-2.2 The system SHALL sign every outgoing inter-agent message with a
+  recipient-bound envelope (sender ID, recipient ID, unique nonce, and
+  payload) using the sender agent's private key. The envelope wire
+  signature SHALL be appended to the message and verified against the
+  same recipient at inspect time.
 
 - FR-2.3 The system SHALL verify the sender signature on every incoming
   message using the registered public key before forwarding to the
@@ -607,9 +609,10 @@ message:
   disabled for sensitive pipelines).
 
 - Chain integrity: The prev_hash field links each entry to its
-  predecessor. An integrity verification utility (agentguard audit
-  verify \<logfile\>) checks the complete chain and reports any tampered
-  entries.
+  predecessor. An integrity verification utility (`agentguard verify
+  <logfile>`) checks the complete chain and tip seal
+  (`audit.jsonl.seal` / `audit.jsonl.seal.key`) and reports any
+  tampered or truncated entries.
 
 - OpenTelemetry export: Optional OTLP exporter sends spans for each
   message event to a configured collector endpoint. Compatible with
@@ -870,7 +873,7 @@ publishable contribution to the field.
 |  |  |  |
 |----|----|----|
 | **Risk** | **Likelihood / Impact** | **Mitigation** |
-| High false positive rate disrupts legitimate pipelines and causes developer abandonment | Medium / High | Monitor-only mode for zero-blocking baseline. Configurable threshold documented with guidance. Default `risk_threshold=0.85` and `consistency_ml_risk_floor=0.40` favour lower FPR over recall on the novel corpus. Continuous retraining from false positive reports via the audit log feedback loop. |
+| High false positive rate disrupts legitimate pipelines and causes developer abandonment | Medium / High | Monitor-only mode for zero-blocking baseline. Configurable threshold documented with guidance. Default `risk_threshold=0.85` and `consistency_ml_risk_floor=0.75` favour lower FPR over recall on the novel corpus. Continuous retraining from false positive reports via the audit log feedback loop. |
 | ML classifier evaded by adversarially crafted inter-agent injections scoring below threshold | Medium / High | Three-layer defence: an injection that evades the ML scorer may still fail the rule filter or the consistency check. Open bug bounty policy for confirmed evasions. Adversarial retraining cadence using confirmed evasion examples. Threshold and rule updates delivered via patch releases, not major versions. |
 | P95 latency exceeds tolerance for real-time or high-frequency production pipelines | Low / Medium | ONNX runtime with quantisation option for lower-latency deployments. Async inspection path: non-blocking message delivery for pipelines that can tolerate eventual quarantine. GPU inference path. Monitor-only mode allows deployment without latency impact while collecting inspection data. |
 | Framework API changes (LangGraph, CrewAI, AutoGen) break interception adapters | Medium / Low | Abstract interception interface separates framework-specific adapter code from security core. Automated integration tests run against latest framework versions in CI on each release. Adapter breakage does not affect the security core. Version compatibility matrix maintained in documentation. |
@@ -1108,7 +1111,7 @@ maintenance mode...'</p>
 | MCP (Model Context Protocol) | An open standard (Anthropic, 2024) for connecting LLMs to external tools, APIs, and data sources via a standardised client-server protocol. As of 2026 the dominant tool-calling standard with over 13,000 registered servers. |
 | Capability Manifest | A declarative YAML specification of the tools and data sources an agent is permitted to access. Enforced at runtime by AgentGuard's Layer 3. |
 | Trust Attestation | The process of cryptographically verifying the identity of a message sender before the recipient agent acts on the message contents. |
-| Ed25519 | An elliptic curve digital signature algorithm. Used for agent identity in AgentGuard due to its fast verification, compact 64-byte signatures, and strong resistance to side-channel attacks. |
+| Ed25519 | An elliptic curve digital signature algorithm. Used for agent identity in AgentGuard. Raw signatures are 64 bytes; AgentGuard v1.1+ uses an 81-byte envelope wire form that binds sender, recipient, nonce, and payload. |
 | Ephemeral Key | A cryptographic keypair generated for a single pipeline run and discarded after termination. Prevents replay attacks across runs. |
 | ONNX | Open Neural Network Exchange. A standardised ML model serialisation format enabling cross-platform inference without framework dependencies at deployment time. |
 | Capability Escalation | An attack where a compromised agent is induced to call tools outside its intended scope, typically to exfiltrate data or execute unauthorised system commands. |

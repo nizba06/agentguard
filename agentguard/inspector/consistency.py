@@ -45,7 +45,12 @@ class ConsistencyChecker:
         except ImportError:
             self._model = False
             return
-        self._model = SentenceTransformer(DEFAULT_MODEL)
+        try:
+            # Hub auth/network failures must not take down inspect(); treat as
+            # unavailable (same as a missing sentence-transformers install).
+            self._model = SentenceTransformer(DEFAULT_MODEL)
+        except Exception:  # noqa: BLE001
+            self._model = False
 
     def _embed(self, text: str) -> np.ndarray:
         self._ensure_model()
@@ -65,6 +70,10 @@ class ConsistencyChecker:
         """
         if not self._objective:
             return ConsistencyResult(consistent=True, similarity_score=1.0)
+        # Load lazily *before* the availability test: on the first call
+        # _model is still None, and skipping this would embed with zero
+        # vectors and falsely flag the message as inconsistent.
+        self._ensure_model()
         if self._model is False:
             return ConsistencyResult(consistent=True, similarity_score=1.0)
         if self._objective_embedding is None:

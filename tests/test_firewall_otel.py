@@ -22,7 +22,7 @@ def test_firewall_exports_audit_entry_to_otel(
     guard.register_agent("researcher", researcher_manifest)
 
     payload = b"Summarise public pricing data from filings."
-    sig = guard.sign_payload("researcher", payload)
+    sig = guard.sign_payload("researcher", payload, recipient_id="writer")
     guard.inspect_message("researcher", "writer", payload.decode(), payload, signature=sig)
 
     mock_otel.export_entry.assert_called_once()

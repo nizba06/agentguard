@@ -1,6 +1,6 @@
 # AgentGuard
 
-Inter-agent security firewall for multi-agent AI systems (LangGraph, CrewAI, AutoGen).
+Inter-agent security firewall for multi-agent AI systems (LangChain, LangGraph, CrewAI, AutoGen).
 
 **PyPI:** `pip install inter-agent-guard` · **Import / CLI:** `agentguard`  
 **Docs:** [inter-agent-guard.readthedocs.io](https://inter-agent-guard.readthedocs.io/) · [Blog post](docs/BLOG_POST.md) · [Demo](https://github.com/nizba06/inter-agent-guard-demo)
@@ -47,6 +47,48 @@ secured_graph = guard.wrap(my_langgraph_graph)
 ```
 
 Without the ONNX model, rule filtering and trust attestation still run; ML scoring is inactive.
+
+## Framework adapters — which to use
+
+| Integration | Production readiness | Notes |
+|-------------|---------------------|--------|
+| **LangChain `AgentGuardMiddleware`** | Recommended | Official `create_agent` middleware API |
+| **Direct `inspect_*` / `wrap_mcp_tool`** | Recommended | Framework-agnostic; full control |
+| **`guard.wrap(langgraph_graph)`** | Supported | Patches compiled LangGraph nodes |
+| **CrewAI / AutoGen adapters** | Best-effort | Monkey-patch private APIs; emit a `UserWarning`; mock-tested only |
+
+## LangChain agents (official middleware)
+
+AgentGuard plugs into LangChain 1.0's `create_agent` as standard [agent middleware](https://docs.langchain.com/oss/python/langchain/middleware/custom) — no monkey-patching, sync and async:
+
+```bash
+pip install "inter-agent-guard[langchain]"
+```
+
+```python
+from langchain.agents import create_agent
+from agentguard import AgentGuard
+from agentguard.adapters.langchain import AgentGuardMiddleware
+
+guard = AgentGuard(task_objective="Analyse Q3 competitor pricing")
+agent = create_agent(
+    model="gpt-5.5",
+    tools=[fetch_page, search],
+    middleware=[AgentGuardMiddleware(guard, agent_id="researcher")],
+)
+```
+
+On every run the middleware:
+
+- **Scans user input** before the first model call (`before_agent`)
+- **Inspects every tool output** for indirect prompt injection / MCP poisoning before the model sees it (`wrap_tool_call`)
+- **Enforces capability manifests** before tools execute (register one under `agent_id`)
+
+Flagged content is replaced with a safe notice by default (`on_violation="replace"`), or raises `AgentGuardException` (`on_violation="raise"`). `mode="monitor"` audits without blocking. Try it offline:
+
+```bash
+python examples/langchain_middleware_example.py
+```
 
 ## Latency and deployment modes
 
@@ -106,13 +148,28 @@ Full guide: [Latency / deployment modes](https://inter-agent-guard.readthedocs.i
 
 Novel v1.0 corpus is on [Hugging Face](https://huggingface.co/datasets/Nizba/agentguard-benchmark-v1). To regenerate locally, see [docs/ANTHROPIC_DATASET_RUNBOOK.md](docs/ANTHROPIC_DATASET_RUNBOOK.md).
 
+### Trust attestation (envelope signatures)
+
+Inter-agent hops require a recipient-bound signature (`inter-agent-guard` ≥ 1.1.0):
+
+```python
+payload = b"Research summary ready for internal report."
+sig = guard.sign_payload("researcher", payload, recipient_id="writer")
+decision = guard.inspect_message(
+    "researcher", "writer", payload.decode(), payload, signature=sig,
+)
+```
+
+Use `inspect_content(...)` for unsigned boundaries (user input, framework hooks).
+Persist audits with `inspect --audit-log ./audit.jsonl`, then `agentguard verify`.
+
 ### CLI
 
 ```bash
 agentguard version
 agentguard status [--json]
 agentguard check-manifest manifests/comms_agent.yaml [--json]
-agentguard inspect -m "message text" [--json]
+agentguard inspect -m "message text" [--audit-log ./audit.jsonl] [--json]
 agentguard verify ./audit.jsonl [--json]
 ```
 
@@ -209,7 +266,7 @@ Uncontaminated 20% holdout (`benchmarks/dataset/holdout/`, 160 adversarial + 1,0
 | ONNX model size | ~164 MB INT8 | < 180 MB |
 | ML model loaded | Yes (`verify_model.py` PASS) | Required for enforce+ML |
 
-Package version: **1.0.0**. CPU ML P95 does not meet the original 15 ms design target — use rules-only, GPU, or async for high-QPS (see [latency guide](https://inter-agent-guard.readthedocs.io/en/latest/latency.html)).
+Package version: **1.1.0** (ONNX assets still published under GitHub release **v1.0.0**). CPU ML P95 does not meet the original 15 ms design target — use rules-only, GPU, or async for high-QPS (see [latency guide](https://inter-agent-guard.readthedocs.io/en/latest/latency.html)).
 
 ```powershell
 .\scripts\run_benchmark_evaluation.ps1 -Holdout -RequireModel
@@ -244,6 +301,7 @@ See [training/kaggle_notebook.ipynb](training/kaggle_notebook.ipynb).
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [REQUIREMENTS.md](docs/REQUIREMENTS.md)
 - [DESIGN.md](docs/DESIGN.md)
+- [Release notes v1.1.0](docs/RELEASE_NOTES_v1.1.0.md)
 - [Release notes v1.0.0](docs/RELEASE_NOTES_v1.0.0.md)
 - [Launch checklist](scripts/LAUNCH_CHECKLIST.md)
 - [Hugging Face dataset card](docs/HUGGINGFACE_DATASET_CARD.md)

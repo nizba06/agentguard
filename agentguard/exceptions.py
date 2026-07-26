@@ -5,7 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
-@dataclass
+# eq=False keeps the default identity hash — dataclass equality would set
+# __hash__ = None, making the exception unhashable and unpicklable.
+@dataclass(eq=False)
 class AgentGuardException(Exception):  # noqa: N818
     """Raised when AgentGuard blocks or quarantines an inter-agent message."""
 

@@ -1,12 +1,27 @@
-"""AutoGen GroupChat adapter for AgentGuard."""
+"""AutoGen GroupChat adapter for AgentGuard.
+
+.. warning::
+
+   This adapter monkey-patches the private ``_process_received_message``
+   hook and is validated primarily against mocks. Prefer
+   :class:`~agentguard.adapters.langchain.AgentGuardMiddleware` or direct
+   ``inspect_message`` calls for production systems.
+"""
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable
 from typing import Any
 
 from agentguard.exceptions import AgentGuardException
 from agentguard.firewall import ACTION_BLOCK, ACTION_QUARANTINE, AgentGuard
+
+_FRAGILE_ADAPTER_WARNING = (
+    "AutoGenAdapter patches private AutoGen APIs and may break across "
+    "AutoGen releases. Prefer AgentGuardMiddleware (LangChain) or direct "
+    "AgentGuard.inspect_message calls for production."
+)
 
 
 class AutoGenAdapter:
@@ -14,6 +29,7 @@ class AutoGenAdapter:
 
     def wrap(self, guard: AgentGuard, group_chat: Any) -> Any:
         """Patch _process_received_message with AgentGuard inspection."""
+        warnings.warn(_FRAGILE_ADAPTER_WARNING, UserWarning, stacklevel=2)
         if not hasattr(group_chat, "_process_received_message"):
             msg = "Expected GroupChat with _process_received_message"
             raise TypeError(msg)
@@ -43,7 +59,9 @@ class AutoGenAdapter:
             signature = None
             if guard.enable_trust_attestation:
                 try:
-                    signature = guard.sign_payload(sender_id, payload)
+                    signature = guard.sign_payload(
+                        sender_id, payload, recipient_id=recipient_id
+                    )
                 except KeyError:
                     signature = None
             decision = guard.inspect_message(

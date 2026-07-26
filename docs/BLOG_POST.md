@@ -43,7 +43,7 @@ Ship gate uses the **20% holdout** (160 adversarial + 1,000 benign), INT8 ONNX:
 | P95 inspection latency | ~3.4 s (CPU) | < 15 ms or GPU/async SLA |
 | ONNX size | ~164 MB INT8 | < 180 MB |
 
-Release line is **1.0.0**. Full-corpus scores are secondary when train overlap is possible. See `docs/V1_ROADMAP.md`.
+Release line is **1.1.0** (ONNX model artifacts remain on the v1.0.0 GitHub release). Full-corpus scores are secondary when train overlap is possible. See `docs/V1_ROADMAP.md`.
 
 ### Detection by attack class (holdout)
 

@@ -33,6 +33,14 @@ class MLRiskScorer:
         self._injection_class_index = 1
 
     @staticmethod
+    def _load_tokenizer(name_or_path: str, **kwargs: Any) -> Any:
+        """Load a Hugging Face tokenizer (typed as Any — stubs vary by version)."""
+        from transformers import AutoTokenizer  # noqa: PLC0415
+
+        loader: Any = AutoTokenizer.from_pretrained
+        return loader(name_or_path, **kwargs)
+
+    @staticmethod
     def _load_injection_class_index(model_dir: Path) -> int:
         scorer_config = model_dir / "scorer_config.json"
         if scorer_config.exists():
@@ -73,20 +81,27 @@ class MLRiskScorer:
         tokenizer_dir = path.parent
         if (tokenizer_dir / "tokenizer_config.json").exists():
             try:
-                from transformers import AutoTokenizer  # noqa: PLC0415
-
-                self._tokenizer = AutoTokenizer.from_pretrained(
-                    str(tokenizer_dir),
-                    use_fast=False,
+                # Bundled release ships tokenizer.json (fast); slow DebertaV2
+                # needs a SentencePiece vocab file that is not packaged.
+                self._tokenizer = self._load_tokenizer(
+                    str(tokenizer_dir), use_fast=True
                 )
-            except Exception:  # noqa: BLE001
-                from transformers import AutoTokenizer  # noqa: PLC0415
-
-                self._tokenizer = AutoTokenizer.from_pretrained("microsoft/deberta-v3-small")
+            except Exception as exc:  # noqa: BLE001
+                warnings.warn(
+                    f"Bundled tokenizer failed to load ({exc!r}); falling back to "
+                    "'microsoft/deberta-v3-small' from the Hugging Face hub. Risk "
+                    "scores may be invalid if the vocabularies differ.",
+                    stacklevel=2,
+                )
+                self._tokenizer = self._load_tokenizer("microsoft/deberta-v3-small")
         else:
-            from transformers import AutoTokenizer  # noqa: PLC0415
-
-            self._tokenizer = AutoTokenizer.from_pretrained("microsoft/deberta-v3-small")
+            warnings.warn(
+                f"No tokenizer found in {tokenizer_dir}; downloading "
+                "'microsoft/deberta-v3-small' from the Hugging Face hub. Risk "
+                "scores may be invalid if the vocabularies differ.",
+                stacklevel=2,
+            )
+            self._tokenizer = self._load_tokenizer("microsoft/deberta-v3-small")
 
         self._injection_class_index = self._load_injection_class_index(tokenizer_dir)
 

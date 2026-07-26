@@ -11,8 +11,8 @@ sys.path.insert(0, str(ROOT))
 project = "AgentGuard"
 copyright = "2026, AgentGuard Contributors"
 author = "AgentGuard Contributors"
-release = "1.0.0"
-version = "1.0.0"
+release = "1.1.0"
+version = "1.1.0"
 
 extensions = [
     "sphinx.ext.autodoc",

@@ -26,7 +26,7 @@ The original generator asked for **200–1000 examples per API call** with only 
 ### 2. Set API key (PowerShell)
 
 ```powershell
-cd C:\Users\ummen\OneDrive\Documents\Workspace\agentguard
+cd path\to\agentguard
 
 $env:ANTHROPIC_API_KEY = "sk-ant-api03-..."   # your key — do NOT commit this
 ```

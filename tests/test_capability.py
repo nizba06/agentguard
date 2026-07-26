@@ -162,3 +162,44 @@ def test_empty_data_sources_deny_by_default() -> None:
     enforcer = CapabilityEnforcer()
     enforcer.register_agent("locked", manifest)
     assert not enforcer.check_data_source("locked", "anything").allowed
+
+
+def _endpoint_manifest(*allowed: str) -> CapabilityManifest:
+    return CapabilityManifest(
+        agent_id="net",
+        external_contact=True,
+        permitted_endpoints=list(allowed),
+    )
+
+
+def test_endpoint_host_suffix_attack_rejected() -> None:
+    m = _endpoint_manifest("https://api.example.com")
+    assert m.is_endpoint_permitted("https://api.example.com/v1/data")
+    assert not m.is_endpoint_permitted("https://api.example.com.attacker.net/exfil")
+    assert not m.is_endpoint_permitted("https://api.example.com@attacker.net/exfil")
+
+
+def test_endpoint_scheme_and_port_must_match() -> None:
+    m = _endpoint_manifest("https://api.example.com")
+    assert not m.is_endpoint_permitted("http://api.example.com/v1")
+    assert not m.is_endpoint_permitted("https://api.example.com:8443/v1")
+    assert m.is_endpoint_permitted("https://api.example.com:443/v1")  # default port
+
+
+def test_endpoint_path_prefix_is_segment_safe() -> None:
+    m = _endpoint_manifest("https://api.example.com/v1")
+    assert m.is_endpoint_permitted("https://api.example.com/v1")
+    assert m.is_endpoint_permitted("https://api.example.com/v1/reports")
+    assert not m.is_endpoint_permitted("https://api.example.com/v1evil")
+    assert not m.is_endpoint_permitted("https://api.example.com/v2/reports")
+
+
+def test_endpoint_host_case_insensitive() -> None:
+    m = _endpoint_manifest("https://API.Example.com")
+    assert m.is_endpoint_permitted("https://api.example.COM/data")
+
+
+def test_endpoint_malformed_entries_never_match() -> None:
+    m = _endpoint_manifest("api.example.com", "")
+    assert not m.is_endpoint_permitted("https://api.example.com/v1")
+    assert not m.is_endpoint_permitted("api.example.com")

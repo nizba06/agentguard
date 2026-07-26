@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any, TypeVar
 
 from agentguard.exceptions import AgentGuardException
+from agentguard.firewall_types import ACTION_FORWARD
 from agentguard.inspector.ml_scorer import MLRiskScorer
 from agentguard.inspector.rule_filter import InjectionRuleFilter
 
@@ -93,24 +94,32 @@ class MCPOutputInspector:
             calling_agent_id=calling_agent_id,
         )
 
-    def _raise_if_unsafe(self, inspection: MCPInspectionResult) -> None:
-        if inspection.safe:
-            return
+    def _raise_from_decision(
+        self,
+        *,
+        tool_name: str,
+        agent_id: str,
+        action: str,
+        risk_score: float,
+        failure_reason: str | None,
+        flagged_patterns: list[str] | None = None,
+    ) -> None:
         raise MCPPoisoningException(
-            tool_name=inspection.tool_name,
-            agent_id=inspection.calling_agent_id,
-            risk_score=inspection.risk_score,
-            flagged_patterns=inspection.flagged_patterns,
-            failure_reason=(
-                f"mcp_output: {inspection.flagged_patterns[0]}"
-                if inspection.flagged_patterns
-                else f"mcp_output: risk={inspection.risk_score:.3f}"
+            tool_name=tool_name,
+            agent_id=agent_id,
+            risk_score=risk_score,
+            flagged_patterns=flagged_patterns or [],
+            action=action,
+            failure_reason=failure_reason
+            or (
+                f"mcp_output: {flagged_patterns[0]}"
+                if flagged_patterns
+                else f"mcp_output: risk={risk_score:.3f}"
             ),
         )
 
     def wrap_tool(self, tool_fn: F, guard: Any, agent_id: str) -> F:
-        """Wrap a synchronous tool callable with MCP output inspection."""
-        del guard  # reserved for future audit context
+        """Wrap a synchronous tool callable with audited MCP output inspection."""
         if inspect.iscoroutinefunction(tool_fn):
             msg = (
                 "wrap_tool() received an async callable; use wrap_tool_async() instead"
@@ -122,15 +131,22 @@ class MCPOutputInspector:
             result = tool_fn(*args, **kwargs)
             text = result if isinstance(result, str) else str(result)
             tool_name = getattr(tool_fn, "__name__", "mcp_tool")
-            inspection = self.inspect_output(tool_name, text, agent_id)
-            self._raise_if_unsafe(inspection)
+            # Public audited API — honours monitor mode and writes the audit log.
+            decision = guard.inspect_tool_output(tool_name, text, agent_id)
+            if decision.action != ACTION_FORWARD:
+                self._raise_from_decision(
+                    tool_name=tool_name,
+                    agent_id=agent_id,
+                    action=decision.action,
+                    risk_score=decision.risk_score,
+                    failure_reason=decision.failure_reason,
+                )
             return result
 
         return wrapper  # type: ignore[return-value]
 
     def wrap_tool_async(self, tool_fn: AF, guard: Any, agent_id: str) -> AF:
-        """Wrap an async tool callable with MCP output inspection."""
-        del guard  # reserved for future audit context
+        """Wrap an async tool callable with audited MCP output inspection."""
         if not inspect.iscoroutinefunction(tool_fn):
             msg = (
                 "wrap_tool_async() requires an async callable; use wrap_tool() for sync"
@@ -142,8 +158,15 @@ class MCPOutputInspector:
             result = await tool_fn(*args, **kwargs)
             text = result if isinstance(result, str) else str(result)
             tool_name = getattr(tool_fn, "__name__", "mcp_tool")
-            inspection = self.inspect_output(tool_name, text, agent_id)
-            self._raise_if_unsafe(inspection)
+            decision = guard.inspect_tool_output(tool_name, text, agent_id)
+            if decision.action != ACTION_FORWARD:
+                self._raise_from_decision(
+                    tool_name=tool_name,
+                    agent_id=agent_id,
+                    action=decision.action,
+                    risk_score=decision.risk_score,
+                    failure_reason=decision.failure_reason,
+                )
             return result
 
         return wrapper  # type: ignore[return-value]

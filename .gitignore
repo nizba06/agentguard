@@ -1,4 +1,5 @@
 .venv/
+.venv-lc/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -14,6 +15,7 @@ benchmarks/results/*.jsonl
 benchmarks/results/evaluation_run.log
 benchmarks/results/toolkit_comparison_samples.json
 audit.jsonl
+*.seal
 .commit_msg_clean.txt
 training/data/
 training/checkpoints/

@@ -3,10 +3,12 @@
 #
 # Usage:
 #   .\scripts\create_github_release.ps1
-#   .\scripts\create_github_release.ps1 -Tag v1.0.0
+#   .\scripts\create_github_release.ps1 -Tag v1.1.0
+# ONNX weights may already live on v1.0.0; this script re-attaches the same
+# local artifacts to the new tag when you want a self-contained release.
 
 param(
-    [string]$Tag = "v1.0.0"
+    [string]$Tag = "v1.1.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,7 +27,7 @@ if ($LASTEXITCODE -ne 0) {
 
 $onnx = Join-Path $Root "agentguard/models/risk_scorer.onnx"
 $hashFile = Join-Path $Root "agentguard/models/model.sha256"
-$notes = Join-Path $Root "docs/RELEASE_NOTES_v1.0.0.md"
+$notes = Join-Path $Root "docs/RELEASE_NOTES_v1.1.0.md"
 
 foreach ($path in @($onnx, $hashFile, $notes)) {
     if (-not (Test-Path $path)) {

@@ -246,14 +246,15 @@ agentguard/
 On Windows, if `python` and `poetry` aren't recognized:
 
 ```powershell
-# Add Python to PATH for this session
-$env:Path = "C:\Users\ummen\AppData\Local\Programs\Python\Python312;C:\Users\ummen\AppData\Local\Programs\Python\Python312\Scripts;" + $env:Path
+# Add Python to PATH for this session (adjust to your install path)
+$env:Path = "$env:LOCALAPPDATA\Programs\Python\Python312;$env:LOCALAPPDATA\Programs\Python\Python312\Scripts;" + $env:Path
 
 # Install Poetry (one time)
 py -3.12 -m pip install poetry
 
 # Point Poetry at real Python (not Windows Store stub)
-poetry env use "C:\Users\ummen\AppData\Local\Programs\Python\Python312\python.exe"
+poetry env use (Get-Command py -CommandType Application).Source.Replace('py.exe','python.exe')
+# Or explicitly: poetry env use "C:\Path\To\Python312\python.exe"
 ```
 
 Also disable the **App execution alias** for `python.exe` under **Settings → Apps → Advanced app settings → App execution aliases** so `python` doesn't redirect to the Microsoft Store.
@@ -262,10 +263,12 @@ Also disable the **App execution alias** for `python.exe` under **Settings → A
 
 ```powershell
 cd agentguard
-poetry install
+poetry install --extras all --extras otel
 ```
 
-This creates a virtual environment and installs LangGraph, CrewAI, ONNX Runtime, and everything else.
+This creates a virtual environment and installs core deps plus optional
+adapters (`langgraph`, `langchain`, `crewai`, `autogen`) and OpenTelemetry.
+Use separate `--extras` flags (Poetry rejects a single `"all,otel"` string).
 
 ### Run the demos
 
@@ -397,7 +400,9 @@ message = {
     "content": "Findings: ...",
 }
 payload = message["content"].encode("utf-8")
-message["signature"] = guard.sign_payload("researcher", payload)
+message["signature"] = guard.sign_payload(
+    "researcher", payload, recipient_id="writer"
+)
 ```
 
 The secured demo does this by setting a module-level `_guard_for_signing` reference in `examples/vulnerable_pipeline/pipeline.py`.
@@ -557,7 +562,7 @@ This matters in real deployments where agents call external APIs, databases, or 
 
 | Goal                    | Command                                                              |
 |-------------------------|----------------------------------------------------------------------|
-| Install                 | `poetry install`                                                     |
+| Install                 | `poetry install --extras all --extras otel`                          |
 | Run vulnerable demo     | `poetry run python examples/vulnerable_pipeline/pipeline.py`         |
 | Run secured demo        | `poetry run python examples/secured_pipeline/pipeline.py`            |
 | Run tests               | `poetry run pytest`                                                  |

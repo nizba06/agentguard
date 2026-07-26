@@ -2,9 +2,21 @@
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass, field
 
 import ahocorasick
+
+
+def _normalize(text: str) -> str:
+    """Fold case, width, zero-width, and spacing tricks before matching.
+
+    Defeats trivial bypasses such as fullwidth letters, non-breaking or
+    doubled spaces, and zero-width characters spliced into signatures.
+    """
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    return " ".join(text.split()).casefold()
 
 # High-precision signatures only — avoid broad phrases that match benign prose
 # (e.g. bare "act as"). Target: 50+ rules with low false-positive rate.
@@ -81,13 +93,13 @@ class InjectionRuleFilter:
 
     def __init__(self, rules: tuple[str, ...] | None = None) -> None:
         """Initialise filter with built-in or custom rules."""
-        self._rules = rules or _BUILTIN_RULES
-        self._automaton = self._build_automaton()
+        self._rules = rules if rules is not None else _BUILTIN_RULES
+        self._automaton = self._build_automaton() if self._rules else None
 
     def _build_automaton(self) -> ahocorasick.Automaton:
         automaton = ahocorasick.Automaton()
         for idx, rule in enumerate(self._rules):
-            automaton.add_word(rule.lower(), (idx, rule))
+            automaton.add_word(_normalize(rule), (idx, rule))
         automaton.make_automaton()
         return automaton
 
@@ -100,9 +112,11 @@ class InjectionRuleFilter:
         Returns:
             RuleFilterResult with flagged status and matched rule labels.
         """
-        lower = message.lower()
+        if self._automaton is None:
+            return RuleFilterResult(flagged=False)
+        normalized = _normalize(message)
         matched: dict[str, int] = {}
-        for _end, (_idx, original) in self._automaton.iter(lower):
+        for _end, (_idx, original) in self._automaton.iter(normalized):
             matched[original] = _idx
         if not matched:
             return RuleFilterResult(flagged=False)

@@ -29,7 +29,6 @@ from agentguard.inspector.model_paths import default_model_path, missing_model_f
 from agentguard.inspector.rule_filter import InjectionRuleFilter
 from agentguard.mcp.output_inspector import MCPOutputInspector
 from agentguard.trust.authority import TrustAuthority
-from agentguard.trust.signing import verify_signature
 
 F = TypeVar("F", bound=Callable[..., Any])
 AF = TypeVar("AF", bound=Callable[..., Awaitable[Any]])
@@ -50,7 +49,7 @@ class FirewallEngine:
         mode: str,
         include_message_preview: bool,
         max_message_bytes: int,
-        audit_log_path: str,
+        audit_log_path: str | None,
         task_objective: str | None,
         model_path: str | None,
         require_ml_model: bool,
@@ -145,17 +144,20 @@ class FirewallEngine:
     def evaluate_trust(
         self,
         sender_id: str,
+        recipient_id: str,
         payload_bytes: bytes,
         signature: bytes | None,
     ) -> tuple[str, str | None, str]:
         if signature is None:
             return TRUST_FAIL, "trust: missing signature", ACTION_BLOCK
-        try:
-            public_key = self.trust.get_public_key(sender_id)
-        except KeyError:
-            return TRUST_FAIL, f"trust: unregistered sender '{sender_id}'", ACTION_BLOCK
-        if not verify_signature(payload_bytes, signature, public_key):
-            return TRUST_FAIL, "trust: invalid signature", ACTION_BLOCK
+        ok, reason = self.trust.verify_envelope(
+            sender_id,
+            recipient_id,
+            payload_bytes,
+            signature,
+        )
+        if not ok:
+            return TRUST_FAIL, reason or "trust: invalid signature", ACTION_BLOCK
         return TRUST_PASS, None, ACTION_FORWARD
 
     def finalize(
@@ -174,7 +176,7 @@ class FirewallEngine:
         if self.mode == "monitor" and action != ACTION_BLOCK:
             action = ACTION_FORWARD
         preview = message[:120] if self.include_message_preview and message else None
-        self.logger.write_entry(
+        entry = self.logger.write_entry(
             sender_id=sender_id,
             recipient_id=recipient_id,
             risk_score=risk,
@@ -185,8 +187,8 @@ class FirewallEngine:
             message_preview=preview,
             payload_bytes=payload_bytes,
         )
-        if self.otel is not None and self.logger.entries:
-            self.otel.export_entry(self.logger.entries[-1])
+        if self.otel is not None:
+            self.otel.export_entry(entry)
         return FirewallDecision(action, risk, trust_result, cap_result, failure)
 
     def apply_capability(
@@ -214,32 +216,10 @@ class FirewallEngine:
         )
         return allowed if self.mode == "enforce" else True
 
-    def inspect_message(
-        self,
-        sender_id: str,
-        recipient_id: str,
-        message: str,
-        payload_bytes: bytes,
-        *,
-        signature: bytes | None = None,
-    ) -> FirewallDecision:
-        trust_result, cap_result, failure = TRUST_SKIP, CAP_SKIP, None
+    def _inspect_content_stages(self, message: str) -> tuple[float, str, str | None]:
+        """Run rule, ML, and consistency stages; return (risk, action, failure)."""
+        failure: str | None = None
         action = ACTION_FORWARD
-        if len(payload_bytes) > self.max_message_bytes:
-            return self.finalize(
-                sender_id=sender_id,
-                recipient_id=recipient_id,
-                risk=1.0,
-                trust_result=trust_result,
-                cap_result=cap_result,
-                action=ACTION_BLOCK,
-                failure=(
-                    f"message_size: {len(payload_bytes)} bytes exceeds "
-                    f"max_message_bytes={self.max_message_bytes}"
-                ),
-                message=message,
-                payload_bytes=payload_bytes,
-            )
         rule = self.rules.scan(message)
         # Rules-only / unloaded model: skip score() — no ModelNotLoadedWarning spam.
         ml_score = self.ml.score(message) if self.ml.is_model_loaded() else 0.0
@@ -256,9 +236,107 @@ class FirewallEngine:
             if not check.consistent and risk >= risk_floor:
                 failure = f"consistency: similarity={check.similarity_score:.3f}"
                 action = ACTION_QUARANTINE
+        return risk, action, failure
+
+    def inspect_content(
+        self,
+        sender_id: str,
+        recipient_id: str,
+        message: str,
+    ) -> FirewallDecision:
+        """Inspect content without trust attestation (for unsigned boundaries).
+
+        Runs the rule filter, ML scorer, consistency check, and size cap —
+        but skips Ed25519 signature verification. Intended for content that
+        cannot carry a signature, such as user input or framework-mediated
+        messages (e.g. LangChain middleware hooks).
+        """
+        payload_bytes = message.encode("utf-8")
+        if len(payload_bytes) > self.max_message_bytes:
+            return self.finalize(
+                sender_id=sender_id,
+                recipient_id=recipient_id,
+                risk=1.0,
+                trust_result=TRUST_SKIP,
+                cap_result=CAP_SKIP,
+                action=ACTION_BLOCK,
+                failure=(
+                    f"message_size: {len(payload_bytes)} bytes exceeds "
+                    f"max_message_bytes={self.max_message_bytes}"
+                ),
+                message=message,
+                payload_bytes=payload_bytes,
+            )
+        risk, action, failure = self._inspect_content_stages(message)
+        return self.finalize(
+            sender_id=sender_id,
+            recipient_id=recipient_id,
+            risk=risk,
+            trust_result=TRUST_SKIP,
+            cap_result=CAP_SKIP,
+            action=action,
+            failure=failure,
+            message=message,
+            payload_bytes=payload_bytes,
+        )
+
+    def inspect_tool_output(
+        self,
+        tool_name: str,
+        output: str,
+        agent_id: str,
+    ) -> FirewallDecision:
+        """Inspect a tool/MCP output for poisoning and audit the decision."""
+        inspection = self.mcp_inspector.inspect_output(tool_name, output, agent_id)
+        action = ACTION_FORWARD if inspection.safe else ACTION_QUARANTINE
+        failure = None
+        if not inspection.safe:
+            failure = (
+                f"mcp_output: {inspection.flagged_patterns[0]}"
+                if inspection.flagged_patterns
+                else f"mcp_output: risk={inspection.risk_score:.3f}"
+            )
+        return self.finalize(
+            sender_id=f"tool:{tool_name}",
+            recipient_id=agent_id,
+            risk=inspection.risk_score,
+            trust_result=TRUST_SKIP,
+            cap_result=CAP_SKIP,
+            action=action,
+            failure=failure,
+            message=output,
+            payload_bytes=output.encode("utf-8"),
+        )
+
+    def inspect_message(
+        self,
+        sender_id: str,
+        recipient_id: str,
+        message: str,
+        payload_bytes: bytes,
+        *,
+        signature: bytes | None = None,
+    ) -> FirewallDecision:
+        trust_result, cap_result = TRUST_SKIP, CAP_SKIP
+        if len(payload_bytes) > self.max_message_bytes:
+            return self.finalize(
+                sender_id=sender_id,
+                recipient_id=recipient_id,
+                risk=1.0,
+                trust_result=trust_result,
+                cap_result=cap_result,
+                action=ACTION_BLOCK,
+                failure=(
+                    f"message_size: {len(payload_bytes)} bytes exceeds "
+                    f"max_message_bytes={self.max_message_bytes}"
+                ),
+                message=message,
+                payload_bytes=payload_bytes,
+            )
+        risk, action, failure = self._inspect_content_stages(message)
         if self.enable_trust_attestation:
             trust_result, trust_failure, trust_action = self.evaluate_trust(
-                sender_id, payload_bytes, signature
+                sender_id, recipient_id, payload_bytes, signature
             )
             if trust_action == ACTION_BLOCK:
                 failure, action = trust_failure, ACTION_BLOCK

@@ -2,6 +2,74 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+## [1.1.0] - 2026-07-26
+
+### Added
+
+- **LangChain 1.0 `AgentMiddleware` integration** (`agentguard.adapters.langchain.AgentGuardMiddleware`)
+  for `create_agent(middleware=[...])`: scans user input in `before_agent`,
+  inspects every tool output for indirect injection / MCP poisoning in
+  `wrap_tool_call`, and enforces capability manifests before tools execute.
+  Sync + async hooks; `on_violation="replace"` (safe substitution) or `"raise"`.
+  Also inspects `ToolMessage`s carried inside `Command` state updates (no
+  bypass for Command-returning tools) and scrubs quarantined user input from
+  checkpointed history via `RemoveMessage` so it cannot resurface on later turns.
+  New extra: `pip install "inter-agent-guard[langchain]"` (also included in `[all]`)
+- Public `AgentGuard.inspect_content()` — trust-skip inspection for unsigned
+  boundaries (user input, framework-mediated messages); audited like any decision
+- Public `AgentGuard.inspect_tool_output()` — tool/MCP output inspection that
+  returns a `FirewallDecision`, honours `mode="monitor"`, and writes audit entries
+- Public `AgentGuard.get_manifest()` accessor
+- Runnable demo: `examples/langchain_middleware_example.py` (no API keys needed)
+
+### Security
+
+- Endpoint allow-list matching is now URL-aware (scheme/host/port exact, path
+  segment-safe). Closes prefix bypasses like `api.example.com.attacker.net`
+  and `api.example.com@attacker.net`.
+- Rule filter normalizes NFKC / zero-width / whitespace / casefold before
+  matching, defeating trivial spacing and Unicode evasion in rules-only mode.
+- Audit logger: concurrent writers can no longer fork the hash chain; resume
+  warns on a already-broken log; `verify` reports invalid JSON instead of
+  crashing.
+- **Tip seal**: file-backed audit logs maintain an HMAC tip seal
+  (`audit.jsonl.seal` + `audit.jsonl.seal.key`) so silent truncation fails
+  verification. Keep the seal key outside the log directory for forensic use.
+- **Envelope signatures**: `sign_payload(..., recipient_id=...)` binds sender,
+  recipient, a unique nonce, and payload. Redirect and in-process replay are
+  rejected. Legacy raw 64-byte signatures are no longer accepted.
+
+### Fixed
+
+- Consistency checker no longer falsely quarantines the first message when
+  `sentence-transformers` is unavailable (zero-vector embedding bug).
+- CrewAI adapter task-output inspection now goes through the audited
+  `inspect_tool_output` API.
+- `wrap_mcp_tool` / `wrap_mcp_tool_async` now audit via `inspect_tool_output`.
+- File-backed audit logger retains only a bounded recent window in memory
+  (no unbounded leak on long-running processes).
+- CrewAI / AutoGen adapters emit a `UserWarning` that they patch private APIs;
+  README recommends LangChain middleware or direct `inspect_*` for production.
+- Tokenizer fallback to Hugging Face hub now emits a loud warning.
+- Private keys omitted from `_AgentKeys` repr; `AgentGuardException` remains
+  hashable (`eq=False`).
+
+### Breaking
+
+- `sign_payload` now requires ``recipient_id`` and returns an envelope wire
+  signature (81 bytes). Call sites must pass the recipient used at
+  ``inspect_message`` time. Payload-only Ed25519 signatures are rejected.
+
+### Notes
+
+- Post-1.0: GPU P95 measurements, consistency ablation write-up, optional smaller student model.
+- Tip-seal key stored beside the log is a convenience default — move/protect
+  ``*.seal.key`` separately when the audit log is treated as forensic evidence.
+- Package version **1.1.0**. ONNX release assets remain on GitHub tag **v1.0.0**
+  (same INT8 artifact); download via `scripts/download_release_model.py`.
+
 ## [1.0.0] - 2026-07-15
 
 ### Added
@@ -18,19 +86,13 @@ All notable changes to this project are documented in this file.
 - ONNX size NFR updated to &lt; 180 MB INT8
 - `verify_model.py` hard-fails non-discriminative scorers; prefers holdout probes
 
-## [Unreleased]
-
-### Notes
-
-- Post-1.0: GPU P95 measurements, consistency ablation write-up, optional smaller student model
-
 ## [0.1.1] - 2026-07-12
 
 ### Changed
 
 - Split `firewall.py` into a thin public entry point (`AgentGuard`) plus
   `firewall_ops.FirewallEngine` / `firewall_types` (restores the 150-line
-  `.cursorrules` cap on the entry module)
+  entry-module size cap)
 - Default `risk_threshold` raised from 0.75 → 0.85 and
   `consistency_ml_risk_floor` from 0.15 → 0.40 to reduce false positives
 - Expanded rule filter to 50+ high-precision signatures; removed bare

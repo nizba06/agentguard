@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "inter-agent-guard"
-version = "1.0.0"
+version = "1.1.0"
 description = "Inter-agent security firewall for multi-agent AI systems"
 authors = ["AgentGuard Contributors"]
 license = "Apache-2.0"
@@ -8,7 +8,7 @@ readme = "README.md"
 homepage = "https://github.com/nizba06/agentguard"
 repository = "https://github.com/nizba06/agentguard"
 documentation = "https://inter-agent-guard.readthedocs.io/"
-keywords = ["agents", "security", "firewall", "langgraph", "prompt-injection", "multi-agent"]
+keywords = ["agents", "security", "firewall", "langchain", "langgraph", "prompt-injection", "multi-agent"]
 # Distribution name is inter-agent-guard (PyPI); import remains agentguard.
 packages = [
     { include = "agentguard" },
@@ -43,9 +43,11 @@ PyYAML = ">=6.0"
 onnxruntime = ">=1.17"
 transformers = ">=4.40"
 sentence-transformers = ">=2.7"
+sentencepiece = ">=0.2"
 numpy = ">=1.26"
 structlog = ">=24.0"
 langgraph = { version = ">=0.2", optional = true }
+langchain = { version = ">=1.0", optional = true }
 crewai = { version = ">=0.70", optional = true }
 pyautogen = { version = ">=0.4", optional = true }
 opentelemetry-sdk = { version = ">=1.24", optional = true }
@@ -54,9 +56,10 @@ opentelemetry-exporter-otlp = { version = ">=1.24", optional = true }
 [tool.poetry.extras]
 otel = ["opentelemetry-sdk", "opentelemetry-exporter-otlp"]
 langgraph = ["langgraph"]
+langchain = ["langchain"]
 crewai = ["crewai"]
 autogen = ["pyautogen"]
-all = ["langgraph", "crewai", "pyautogen"]
+all = ["langgraph", "langchain", "crewai", "pyautogen"]
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8.0"
@@ -115,6 +118,13 @@ strict = true
 ignore_missing_imports = true
 explicit_package_bases = true
 mypy_path = "."
+
+# NumPy stub .pyi files use PEP 695 `type` aliases (Python 3.12+); skip so
+# mypy can still target 3.11 (minimum supported runtime).
+[[tool.mypy.overrides]]
+module = ["numpy", "numpy.*", "huggingface_hub", "huggingface_hub.*"]
+follow_imports = "skip"
+follow_imports_for_stubs = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

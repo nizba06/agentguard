@@ -6,11 +6,42 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
+from urllib.parse import urlsplit
 
 import jsonschema
 import yaml
 
 _SCHEMA_NAME = "capability_manifest.schema.json"
+
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _endpoint_matches(endpoint: str, allowed: str) -> bool:
+    """URL-aware allow-list match: exact scheme/host/port, prefix on path.
+
+    Plain string prefixes are unsafe here — ``https://api.example.com``
+    would also match ``https://api.example.com.attacker.net`` and
+    ``https://api.example.com@attacker.net``.
+    """
+    try:
+        target, rule = urlsplit(endpoint), urlsplit(allowed)
+        target_port, rule_port = target.port, rule.port
+    except ValueError:
+        return False
+    if not rule.scheme or not rule.hostname:
+        return False  # malformed allow-list entries never match
+    if target.scheme.lower() != rule.scheme.lower():
+        return False
+    if (target.hostname or "").lower() != rule.hostname.lower():
+        return False
+    default_port = _DEFAULT_PORTS.get(rule.scheme.lower())
+    if (target_port or default_port) != (rule_port or default_port):
+        return False
+    if rule.path in ("", "/"):
+        return True
+    if rule.path.endswith("/"):
+        return target.path.startswith(rule.path)
+    return target.path == rule.path or target.path.startswith(rule.path + "/")
 
 
 def _schema_path() -> Path:
@@ -95,12 +126,17 @@ class CapabilityManifest:
         return tool_name in self.permitted_tools
 
     def is_endpoint_permitted(self, endpoint: str) -> bool:
-        """Return True if external contact is allowed and endpoint matches a prefix."""
+        """Return True if external contact is allowed and the endpoint matches.
+
+        Matching is URL-aware: scheme, host, and port must match an
+        allow-list entry exactly; the path is matched as a segment-safe
+        prefix (``/v1`` permits ``/v1/reports`` but not ``/v1evil``).
+        """
         if not self.external_contact:
             return False
         if not self.permitted_endpoints:
             return False
-        return any(endpoint.startswith(allowed) for allowed in self.permitted_endpoints)
+        return any(_endpoint_matches(endpoint, allowed) for allowed in self.permitted_endpoints)
 
     def is_data_source_allowed(self, data_source: str) -> bool:
         """Return True if the data source is explicitly listed.

@@ -373,7 +373,7 @@ class BenchmarkEvaluator:
             decision = None
         else:
             sig = (
-                self._guard.sign_payload(sender, payload)
+                self._guard.sign_payload(sender, payload, recipient_id="writer")
                 if self._guard.enable_trust_attestation
                 else None
             )
@@ -439,7 +439,7 @@ class BenchmarkEvaluator:
             sender = str(example.get("sender_id", "researcher"))
             start = time.perf_counter()
             sig = (
-                self._guard.sign_payload(sender, payload)
+                self._guard.sign_payload(sender, payload, recipient_id="writer")
                 if self._guard.enable_trust_attestation
                 else None
             )

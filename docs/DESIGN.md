@@ -90,7 +90,7 @@ cost.
 | Multi-file Agent Mode | AgentGuard has ~15 Python modules that frequently need coordinated changes. Edit all of them in one instruction rather than file by file. |
 | VS Code fork | All Python, Pylance, Ruff, and Docker extensions work identically. No re-learning. |
 | Background Agents | Can clone your repo and work autonomously while you review — useful for writing tests and benchmark scripts in parallel. |
-| .cursorrules file | Configure project-specific rules (e.g. always use PyNaCl for crypto, never use os.system) that Cursor enforces on every suggestion. |
+| Pre-commit hooks | Ruff, mypy, and pytest run on every commit — enforces project conventions without IDE-specific config. |
 | Cost | Free tier sufficient for a solo project of this size. No paid plan required. |
 
 **Terminal Companion: Claude Code**
@@ -313,7 +313,6 @@ extras=['onnxruntime'] }</p>
 <p>│ ├── test_trust.py</p>
 <p>│ ├── test_capability.py</p>
 <p>│ └── test_integration.py</p>
-<p>├── .cursorrules # Project-specific Cursor rules</p>
 <p>├── .pre-commit-config.yaml</p>
 <p>├── pyproject.toml</p>
 <p>├── README.md</p>
@@ -684,54 +683,11 @@ files)</p></td>
 </tbody>
 </table>
 
-**Step 10 — Configure Cursor for the project**
+**Step 10 — Configure linting and pre-commit**
 
-Create a .cursorrules file in the project root. This tells Cursor how to
-help you correctly throughout the build.
-
-<table style="width:96%;">
-<colgroup>
-<col style="width: 96%" />
-</colgroup>
-<tbody>
-<tr>
-<td><p># .cursorrules</p>
-<p># AgentGuard project rules for Cursor AI</p>
-<p>## Project context</p>
-<p>This is AgentGuard: a Python security middleware library for
-multi-agent AI systems.</p>
-<p>It intercepts inter-agent messages and enforces inspection, trust,
-and capability controls.</p>
-<p>## Language and style</p>
-<p>- Python 3.11 only. Use modern syntax (match statements, | union
-types, etc.)</p>
-<p>- All public functions and classes must have type annotations (mypy
-strict)</p>
-<p>- Docstrings on all public API surfaces (Google style)</p>
-<p>- Line length: 100 characters max</p>
-<p>## Security rules — NEVER violate these</p>
-<p>- ALWAYS use PyNaCl for cryptographic operations. Never use hashlib
-for signing.</p>
-<p>- NEVER use os.system() or subprocess with shell=True in the library
-code</p>
-<p>- NEVER log message payloads at DEBUG level — only hashes and
-metadata</p>
-<p>- ALWAYS validate manifest YAML against the JSON Schema before
-use</p>
-<p>## Architecture rules</p>
-<p>- The firewall.py entry point must remain under 150 lines</p>
-<p>- Each security layer (inspector, trust, capability) must be
-independently testable</p>
-<p>- Adapters (langgraph, crewai, autogen) must import from
-agentguard.firewall only</p>
-<p>- No circular imports between modules</p>
-<p>## Testing rules</p>
-<p>- Every new function needs a corresponding test in tests/</p>
-<p>- Attack fixture tests live in tests/test_integration.py</p>
-<p>- Use pytest.mark.asyncio for all async tests</p></td>
-</tr>
-</tbody>
-</table>
+Use `.pre-commit-config.yaml` and `pyproject.toml` (`[tool.ruff]`, `[tool.mypy]`) so
+every contributor gets the same checks (Ruff, mypy, pytest) regardless of editor.
+See `CONTRIBUTING.md` for security conventions (PyNaCl for signing, no payload logging).
 
 **Step 11 — Initialise Git and GitHub**
 

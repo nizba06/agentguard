@@ -8,6 +8,10 @@ The PyPI wheel does not bundle ONNX weights (~164 MB INT8). After
 
 Or from a clone with an editable install, the same script writes into the
 package ``models/`` directory (site-packages or the repo tree).
+
+Tokenizer files (``tokenizer.json``, ``tokenizer_config.json``) ship in the
+PyPI wheel. If they are missing or corrupt, the scorer falls back to
+downloading from Hugging Face and risk scores may be invalid.
 """
 
 from __future__ import annotations
@@ -22,7 +26,8 @@ REPO = "nizba06/agentguard"
 TAG = "v1.0.0"
 RELEASE = f"https://github.com/{REPO}/releases/download/{TAG}"
 FILES = ("risk_scorer.onnx", "model.sha256")
-UA = "inter-agent-guard/1.0.0"
+TOKENIZER_FILES = ("tokenizer.json", "tokenizer_config.json")
+UA = "inter-agent-guard/1.1.0"
 
 
 def _models_dir() -> Path:
@@ -48,6 +53,19 @@ def _verify(onnx: Path, sha: Path) -> str:
     return actual
 
 
+def _warn_missing_tokenizers(models: Path) -> None:
+    missing = [name for name in TOKENIZER_FILES if not (models / name).is_file()]
+    if not missing:
+        return
+    print(
+        "WARN: missing bundled tokenizer file(s): "
+        + ", ".join(missing)
+        + ". The ML scorer will fall back to Hugging Face hub download; "
+        "risk scores may be invalid if vocabularies differ. "
+        "Reinstall inter-agent-guard or restore files under agentguard/models/."
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--force", action="store_true", help="Re-download even if present")
@@ -66,12 +84,14 @@ def main() -> int:
         digest = _verify(onnx, sha)
         print(f"Model already installed: {onnx}")
         print(f"Hash OK: {digest}")
+        _warn_missing_tokenizers(models)
         return 0
 
     for name in FILES:
         _download(f"{RELEASE}/{name}", models / name)
 
     digest = _verify(onnx, sha)
+    _warn_missing_tokenizers(models)
     print(f"Hash OK: {digest}")
     print(f"Ready: {onnx}")
     print("Next: agentguard status && set require_ml_model=True")

@@ -42,7 +42,10 @@ def _maybe_sign(message: dict[str, object]) -> dict[str, object]:
         sender = str(message["sender_id"])
         payload = str(message["content"]).encode("utf-8")
         message = dict(message)
-        message["signature"] = _guard_for_signing.sign_payload(sender, payload)  # type: ignore[union-attr]
+        recipient = str(message.get("recipient_id", "downstream"))
+        message["signature"] = _guard_for_signing.sign_payload(  # type: ignore[union-attr]
+            sender, payload, recipient_id=recipient
+        )
     return message
 
 
