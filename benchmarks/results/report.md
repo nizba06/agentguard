@@ -1,3 +1,9 @@
+> **WITHDRAWN — do not cite these numbers.**
+> The ML scorer that produced them classifies on message length, not content, and
+> the corpus behind them is separable by length alone. See
+> [docs/KNOWN_LIMITATIONS.md](../../docs/KNOWN_LIMITATIONS.md) and reproduce with
+> `python scripts/audit_length_bias.py`. Retained unedited for provenance.
+
 ## AgentGuard Benchmark Results
 Generated: 2026-07-26T15:46:58.105327+00:00
 ML Model Loaded: Yes

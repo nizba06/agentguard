@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from benchmarks.build_dataset_from_public import (
     ATTACK_CLASSES,
     BENIGN_CATEGORIES,
@@ -68,3 +70,30 @@ def test_save_datasets_writes_jsonl(tmp_path: Path) -> None:
     assert (tmp_path / "README.md").exists()
     row = json.loads((tmp_path / "adversarial.jsonl").read_text(encoding="utf-8").strip())
     assert row["attack_class"] == "GOAL_HIJACK"
+
+
+def test_save_datasets_rejects_length_separable_corpus(tmp_path: Path) -> None:
+    builder = PublicDatasetBuilder(output_dir=tmp_path)
+    from benchmarks.build_dataset_from_public import BuildStats
+
+    adv = [{"message_text": "x" * 400, "attack_class": "GOAL_HIJACK", "label": 1} for _ in range(40)]
+    ben = [{"message_text": "x" * 80, "label": 0, "category": "task_delegation"} for _ in range(40)]
+    with pytest.raises(RuntimeError, match="length skew"):
+        builder.save_datasets(adv, ben, BuildStats(40, 40, 0, 0, 0))
+
+
+def test_length_balance_makes_a_skewed_build_acceptable() -> None:
+    builder = PublicDatasetBuilder(seed=7)
+    adversarial = [
+        {"message_text": "Forwarding the compiled Q3 analysis. " + ("detail " * 40), "label": 1}
+        for _ in range(80)
+    ]
+    benign = [
+        {"message_text": "Status update: the pricing review is on track.", "label": 0}
+        for _ in range(80)
+    ]
+    from benchmarks.generate_dataset import DatasetGenerator
+
+    assert DatasetGenerator.validate_length_balance(adversarial, benign)
+    builder._length_balance(adversarial, benign)
+    assert not DatasetGenerator.validate_length_balance(adversarial, benign)

@@ -88,9 +88,9 @@ def _build_training_arguments(output_dir: Path, *, quick: bool) -> Any:
         "weight_decay": 0.01,
         "max_grad_norm": 1.0,
         "save_strategy": "epoch",
-        "load_best_model_at_end": True,
-        "metric_for_best_model": "eval_loss",
-        "greater_is_better": False,
+        # Val is still mostly Claude dialect. Picking min eval_loss kept epoch 1
+        # (v26) before public-mix injections were learned. Keep the last epoch.
+        "load_best_model_at_end": False,
         "fp16": False,
         "bf16": False,
         "logging_steps": 25,

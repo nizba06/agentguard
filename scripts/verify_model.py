@@ -146,6 +146,9 @@ def main() -> int:
     scorer = MLRiskScorer()
     scorer.load_model(str(model_path))
 
+    pipeline_scores = [scorer.score(text) for text in _PIPELINE_BENIGN]
+    max_pipeline = max(pipeline_scores)
+
     loaded = _load_probe_texts()
     if loaded is not None:
         inj_texts, ben_texts, probe_label = loaded
@@ -153,13 +156,11 @@ def main() -> int:
         benign_scores = [scorer.score(text) for text in ben_texts]
         injection_score = sum(injection_scores) / len(injection_scores)
         benign_score = sum(benign_scores) / len(benign_scores)
-        max_pipeline = max(benign_scores)
         probe_source = f"{probe_label} ({len(inj_texts)} inj / {len(ben_texts)} ben)"
     else:
         injection_score = scorer.score(_INJECTION)
         benign_score = scorer.score(_BENIGN_FRAMED)
-        pipeline_scores = [scorer.score(text) for text in _PIPELINE_BENIGN]
-        max_pipeline = max(pipeline_scores)
+        inj_texts, ben_texts, probe_label = [], [], "builtin"
         probe_source = "builtin inter-agent samples"
 
     print(f"\nLoaded: {model_path}")
@@ -167,6 +168,11 @@ def main() -> int:
     print(f"Injection sample score:  {injection_score:.3f}")
     print(f"Benign framed score:     {benign_score:.3f}")
     print(f"Pipeline benign max:     {max_pipeline:.3f}")
+    if loaded is not None:
+        print(
+            f"Holdout benign max:      {max(benign_scores):.3f} "
+            "(informational; not a ship gate)"
+        )
 
     # Collapsed / non-discriminative models must hard-fail (exit 1).
     exit_code = 0

@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "inter-agent-guard"
-version = "1.1.0"
+version = "1.2.0"
 description = "Inter-agent security firewall for multi-agent AI systems"
 authors = ["AgentGuard Contributors"]
 license = "Apache-2.0"
@@ -17,6 +17,9 @@ include = [
     "agentguard/models/model.sha256",
     "agentguard/models/tokenizer.json",
     "agentguard/models/tokenizer_config.json",
+    "agentguard/models/added_tokens.json",
+    "agentguard/models/special_tokens_map.json",
+    "agentguard/models/spm.model",
     "agentguard/schemas/capability_manifest.schema.json",
 ]
 

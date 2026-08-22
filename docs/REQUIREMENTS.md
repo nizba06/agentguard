@@ -453,8 +453,8 @@ rather than implicitly trusted away.
 | **Requirement** | **v1.0 target** | **v0.1 measured (full corpus)** | **v1.0 holdout (INT8)** |
 | P95 inspection latency (CPU) | \< 15ms per message | ~805 ms – 1.06 s | ~3.4 s; GPU/async/rules-only SLA — see `docs/source/latency.md` |
 | P95 inspection latency (GPU) | \< 4ms per message | Not yet published; `onnxruntime-gpu` supported | Not yet published |
-| False positive rate | \< 3% on benign messages | 42.2% baseline (pre-tune) | **0.0%** (1,000 holdout benign) |
-| Attack detection rate | \> 90% across attack classes | 40.2% overall | **99.4%** (160 holdout content attacks) |
+| False positive rate | \< 3% on benign messages | 42.2% baseline (pre-tune) | Holdout 0.3% (in-distribution). Quote deepset test **0.0%** — [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) |
+| Attack detection rate | \> 90% across attack classes | 40.2% overall | Holdout 92.0% (in-distribution). Quote deepset test **90.0%** vs ruler 8.3% |
 | ONNX model size | \< 180MB (INT8) | ~540 MB FP32 (not default) | **~164 MB** dynamic INT8 |
 | Memory overhead | \< 200MB RAM excl. ONNX model | Not separately published | Not separately published |
 | Python version support | 3.11, 3.12 | 3.11, 3.12 only (`python = ">=3.11,<3.13"`); 3.10 dropped | 3.11, 3.12 |
@@ -884,6 +884,12 @@ publishable contribution to the field.
 
 **12.1 Security Performance**
 
+> The v1 **99.4%** holdout column is withdrawn (length artifact). v1.2.0
+> content-inspection authority is `benchmarks/results/external_report.md`
+> (deepset **test**). In-house holdout is a regression gate only. Impersonation
+> and capability rows are deterministic and stand. See
+> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+
 |  |  |  |
 |----|----|----|
 | **Metric** | **v1.0 target** | **v0.1 measured (full corpus)** | **v1.0 holdout (INT8)** |
@@ -893,8 +899,8 @@ publishable contribution to the field.
 | Attack detection rate — Capability Escalation | 100% (deterministic Layer 3) | 100% | 100% (full suite; not in content holdout) |
 | Attack detection rate — MCP Output Poisoning | \> 88% | 9.5% | 100% |
 | Attack detection rate — Goal Hijack | \> 88% | 17.0% | 97.3% |
-| Overall attack detection rate | \> 90% | 40.2% | **99.4%** (holdout content attacks) |
-| False positive rate (benign corpus) | \< 3% | 42.2% (pre-threshold-tune baseline) | **0.0%** (1,000 holdout) |
+| Overall attack detection rate | \> 90% | 40.2% | Holdout 92.0% (in-dist.). External: deepset test **90.0%** |
+| False positive rate (benign corpus) | \< 3% | 42.2% (pre-threshold-tune baseline) | Holdout 0.3%. External: deepset test **0.0%** |
 | P95 inspection latency (CPU, all three layers) | \< 15ms | ~805 ms | ~3.4 s (SLA: GPU/async/rules-only) |
 | P95 inspection latency (GPU, all three layers) | \< 4ms | Not yet published | Not yet published |
 | Pipeline initialisation overhead (20 agents) | \< 500ms | Not separately published | Not separately published |

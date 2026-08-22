@@ -5,11 +5,17 @@
 **Repo:** https://github.com/nizba06/agentguard  
 **Docs:** https://inter-agent-guard.readthedocs.io/
 
+> **Retraction (2026-08-20):** the detection and false-positive figures below are
+> withdrawn. The ML scorer classifies on message length rather than content, and
+> the corpus behind the numbers is separable by length alone. The deterministic
+> layers listed further down are unaffected. See
+> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+
 ## Highlights
 
-- **Holdout gates cleared** (20% Anthropic carve-out, 160 adversarial + 1,000 benign):
-  - Detection **99.4%**, FPR **0.0%**
-  - ML layer catches ~95% of content attacks; rules catch the rest of detected cases
+- ~~**Holdout gates cleared**~~ (withdrawn — see the retraction above):
+  - ~~Detection **99.4%**, FPR **0.0%**~~
+  - ~~ML layer catches ~95% of content attacks~~ — the ML layer was measuring length
 - Default ONNX artifact is **dynamic INT8** (~164 MB, SHA-256 pinned)
 - Ship tooling: `scripts/check_v1_gates.py`, `scripts/ship_v1.ps1`, `run_benchmark_evaluation.ps1 -Holdout`
 - Deterministic layers (capability / impersonation / trust) unchanged and production-ready

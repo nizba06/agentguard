@@ -43,6 +43,8 @@ jobs:
       - name: Check v1.0 holdout gates (report + skip ONNX size)
         run: |
           # Uses committed holdout_report.md; ONNX is not in the repo/wheel.
+          # Holdout is an in-distribution regression gate. Quote deepset test
+          # for detection claims (docs/KNOWN_LIMITATIONS.md).
           python scripts/check_v1_gates.py --allow-cpu-latency --skip-model-size
 
       - name: Verify model artifacts (optional — needs ONNX download)

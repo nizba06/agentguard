@@ -4,6 +4,36 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-08-22
+
+### Added
+
+- Prefix scoring in the ML layer: if a long message looks benign, also score
+  the first 256 characters and take the max (keeps a leading buried attack
+  visible without sliding windows).
+- External corpus harness (`benchmarks/external_eval.py`) with a length-ruler
+  baseline. Official gate is `deepset/prompt-injections` **test**.
+- Adaptive paraphrase + length probes (`benchmarks/adaptive_eval.py`) that
+  fail the process if the length pair regresses.
+- Length-balanced training prep, public-mix (deepset train, test held out),
+  and Phase 4 gate script (`scripts/run_phase4_gates.ps1`).
+
+### Changed
+
+- Retrained INT8 ONNX (Kaggle kernel v27). Deepset test: **90.0% detection,
+  0.0% FPR, 95.0% balanced accuracy** vs `length > 430` at 54.2%.
+- In-house holdout: **92.0% / 0.3% FPR** (regression gate only — same Claude
+  generator as training).
+- Withdrew the v1 **99.4%** claim (that scorer classified on message length).
+- Package version **1.2.0**. ONNX assets ship on GitHub release **v1.2.0**.
+
+### Notes
+
+- Quote the deepset **test** table, not holdout and not
+  `jailbreak-classification` (100% det / ~93% FPR on a 7× length-skewed set).
+- CPU holdout P95 is ~3.3 s. Use rules-only, GPU, or async for high QPS.
+- See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
+
 ## [1.1.0] - 2026-07-26
 
 ### Added

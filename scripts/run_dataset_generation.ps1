@@ -75,12 +75,23 @@ if (Test-Path "benchmarks/dataset/adversarial.jsonl") {
     $ben = (Get-Content "benchmarks/dataset/benign.jsonl" | Measure-Object -Line).Lines
     Write-Host "Adversarial: $adv (target 1200)"
     Write-Host "Benign:      $ben (target 5000)"
-    if ($genExit -ne 0 -and ($adv -lt 1200 -or $ben -lt 5000)) {
-        Write-Host "`nPartial dataset saved. Top up deficits with:"
-        Write-Host "  .\scripts\run_dataset_generation.ps1 -TopUp -SkipConfirm"
-        exit $genExit
-    }
-} elseif ($genExit -ne 0) {
+}
+
+if ($genExit -ne 0) {
+    Write-Host @"
+
+Generation did not save a new canonical dataset (exit $genExit).
+If this was a length-skew failure:
+  - Do NOT run -TopUp (that only fills missing counts)
+  - Inspect the paid batch:
+      py -3.12 benchmarks/generate_dataset.py --inspect-batch <batch_id>
+  - Re-run a full batch only after the length band/prompts have changed
+If this was a count deficit (length gate passed, including a partial top-up save):
+  Recover a paid top-up batch without resubmitting:
+      py -3.12 benchmarks/generate_dataset.py --top-up --recover-topup-batch <batch_id>
+  Or submit the next deficit slice:
+      .\scripts\run_dataset_generation.ps1 -TopUp -SkipConfirm
+"@
     exit $genExit
 }
 
@@ -91,7 +102,5 @@ Done. Next manual steps:
   2. Publish HF:        .\scripts\publish_huggingface.ps1
   3. Update docs/HUGGINGFACE_DATASET_CARD.md provenance section
   4. Commit dataset + generation_manifest.json (if policy allows) or attach to GitHub release
-
-If validation failed, review benchmarks/dataset/generation_errors.txt
-and run: .\scripts\run_dataset_generation.ps1 -TopUp
 "@
+

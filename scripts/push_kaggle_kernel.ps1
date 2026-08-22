@@ -103,11 +103,11 @@ foreach ($Required in @($TrainPy, $ProbePy, $ScoringPy, $TokPy)) {
 }
 $TrainText = Get-Content $TrainPy -Raw
 if ($TrainText -match '\(r for r in train_rows') {
-    Write-Error "Stale generator-slice bug still present in bundle training/train.py — aborting upload."
+    Write-Error "Stale generator-slice bug still present in bundle training/train.py - aborting upload."
 }
 $ProbeText = Get-Content $ProbePy -Raw
 if ($ProbeText -notmatch 'mean_injection_probability') {
-    Write-Error "Bundle probe_checkpoint.py is missing mean_injection_probability — aborting upload."
+    Write-Error "Bundle probe_checkpoint.py is missing mean_injection_probability - aborting upload."
 }
 $env:PYTHONPATH = $BundleRoot
 $ImportCheck = & py -3.12 -c @"

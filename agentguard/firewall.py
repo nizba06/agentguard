@@ -85,6 +85,28 @@ class AgentGuard:
         """Return True when the DeBERTa ONNX scorer is active."""
         return self._ml.is_model_loaded()
 
+    def reconfigure(
+        self,
+        *,
+        mode: str | None = None,
+        task_objective: str | None = None,
+        audit_log_path: str | None = None,
+    ) -> None:
+        """Retarget this guard without reloading the ONNX scorer.
+
+        Intended for long-lived services that build one guard and reuse it across
+        requests: call this per request to point the audit log at the right file
+        and apply that request's mode and consistency objective. Registered
+        agents, trust keys, and capability manifests are left untouched.
+        """
+        self._engine.reconfigure(
+            mode=mode,
+            task_objective=task_objective,
+            audit_log_path=audit_log_path,
+        )
+        self.mode = self._engine.mode
+        self._logger = self._engine.logger
+
     def register_agent(self, agent_id: str, manifest: CapabilityManifest) -> None:
         """Register agent identity, trust keys, and capability manifest."""
         self._engine.register_agent(agent_id, manifest)

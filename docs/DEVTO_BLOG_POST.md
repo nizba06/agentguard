@@ -2,13 +2,17 @@
 DEV.to publish checklist
 ========================
 URL:     https://dev.to/new
-Title:   AgentGuard 1.0: An Open-Source Firewall for Inter-Agent AI Messages
+Title:   AgentGuard 1.1: An Open-Source Firewall for Inter-Agent AI Messages
 Tags:    ai, security, python, opensource   (dev.to max: 4)
 Goals:   CONNECTION → BELIEF → TRUST → ADOPTION
 
 Paste everything BELOW this comment into the dev.to editor body.
 Do NOT paste this HTML comment block.
 Save URL → screenshot / archive link before Show HN.
+
+Before publishing: quote deepset test 90%/0% FPR (v1.2.0). Do not quote the
+v1 99.4% holdout (length artifact) or in-house holdout as general detection.
+Lead with Ed25519 trust + capability manifests. See docs/KNOWN_LIMITATIONS.md.
 -->
 
 I used to think the scary part of AI agents was the model hallucinating.
@@ -42,7 +46,7 @@ I looked for an open-source tool that treated *those* messages as untrusted. Not
 
 I didn’t find it.
 
-So I built **AgentGuard** — personal time, personal machines, free and open source. Not a startup pitch. Not a SaaS upsell. A firewall for the conversations agents have with each other.
+So I built **AgentGuard** — open source. A firewall for the conversations agents have with each other.
 
 ```bash
 pip install inter-agent-guard   # import as agentguard
@@ -52,14 +56,15 @@ If that unlocked-hallway unease is familiar — stay. This is for you.
 
 ---
 
-## Believe it with your own eyes
+## See the attack, then the block
 
-I will not ask you to trust a diagram first. Run this:
+Two commands. Same pipeline. Different ending:
 
 ```bash
 git clone https://github.com/nizba06/agentguard.git
 cd agentguard
-pip install "inter-agent-guard[all]"
+pip install -e ".[all]"
+python scripts/download_release_model.py   # ~164 MB INT8 — needed for the secured demo
 
 python examples/vulnerable_pipeline/pipeline.py
 # → ATTACK SUCCEEDED
@@ -71,7 +76,7 @@ python examples/secured_pipeline/pipeline.py
 First run: gut punch.  
 Second run: relief.
 
-That *oh no* → *we can stop this* sequence is the whole argument. If those two commands do not move you, nothing else in this post should.
+Same pipeline. Different outcome. That’s the point.
 
 ---
 
@@ -86,14 +91,13 @@ That *oh no* → *we can stop this* sequence is the whole argument. If those two
 Less “another AI package.” More the colleague who finally checks the handoff before anyone acts on it.
 
 **Why you can trust the story**
-
-- Personal open source. **Not monetised.** No dark funnel.  
-- Holdout numbers, not vibes: **99.4%** detection, **0.0%** FPR (160 adversarial + 1,000 benign, INT8 ONNX). Indirect injection / MCP poisoning / propagation: **100%**. Goal hijack: **97.3%**.  
-- You can verify the corpus yourself: [agentguard-benchmark-v1](https://huggingface.co/datasets/Nizba/agentguard-benchmark-v1)
+  
+- External number, not vibes: on `deepset/prompt-injections` **test**, Rules + ML is **90% detection / 0% FPR** and beats a length ruler (54.2% BA). The old 99.4% holdout was a length artifact and is withdrawn.  
+- Limits are public: [KNOWN_LIMITATIONS.md](https://github.com/nizba06/agentguard/blob/master/docs/KNOWN_LIMITATIONS.md)
 
 **Why you should also trust the limits**
 
-CPU ML latency is still ~**3.4 s P95**. That is above the original 15 ms design target. Use GPU, async scoring, or **rules-only** on hot paths. I will not paper over it. People who feel sold to do not stay — they uninstall.
+CPU ML latency is still ~**3.4 s P95**. That is above the original 15 ms design target. Use GPU, async inspection, or **rules-only** on hot paths. I will not paper over it. People who feel sold to do not stay — they `pip uninstall inter-agent-guard`.
 
 Trust is connection that survives the fine print.
 
@@ -116,9 +120,10 @@ guard.register_agent(
     CapabilityManifest.from_yaml("manifests/researcher.yaml"),
 )
 secured = guard.wrap(my_langgraph_graph)
+# LangChain 1.0 agents: AgentGuardMiddleware(guard) in create_agent(middleware=[...])
 ```
 
-1. **Wrap one graph** with rules-only  
+1. **Wrap one graph** with rules-only (or add `AgentGuardMiddleware` for LangChain)  
 2. **Monitor first** if production makes you nervous — log the hallway before you lock doors  
 3. **Add the ONNX model later** when detection matters more than cold start:
 
@@ -126,12 +131,11 @@ secured = guard.wrap(my_langgraph_graph)
 python scripts/download_release_model.py  # ~164 MB, optional upgrade
 ```
 
-I am not asking you to marry the full stack tonight.  
-I am asking you to put *someone* in the hallway.
-
+You don’t need the full stack on day one.
+You just need something standing between those agents.
 ---
 
-## Come stand with me
+## What’s next
 
 If you are building multi-agent systems, you are not alone in that quiet worry.
 
@@ -141,16 +145,15 @@ Maybe a tool return already burned you in a way that “shouldn’t have mattere
 
 I built AgentGuard so we could stop pretending the hallway is safe.
 
-**Pick one — that is how this becomes real:**
+**If you want to go further:**
 
-| If you feel… | Do this |
-|--------------|---------|
-| Curious | Run the two demos and reply with how it *felt* |
-| Ready | Wrap one real graph; tell me what surprised you |
-| Scarred | Share an attack my demos do not cover yet |
+| Goal | Action |
+|------|--------|
+| See it work | Run the two demos above |
+| Try it on your stack | Wrap one real graph (or add `AgentGuardMiddleware`) |
+| Help improve it | Open an issue with an attack we miss |
 
-Stars help people find the repo.  
-Your story — that is what builds a community that adopts together.
+Stars help people find the repo. Issues and stories help it get better.
 
 - GitHub: https://github.com/nizba06/agentguard  
 - PyPI: https://pypi.org/project/inter-agent-guard/  
@@ -159,4 +162,4 @@ Your story — that is what builds a community that adopts together.
 
 Personal open-source. Built because the gap bothered me enough to stay up for it.
 
-If the unlocked hallway bothers you too — come stand in it with me.
+If the unlocked hallway bothers you too — star the repo, try a wrap, or open an issue.

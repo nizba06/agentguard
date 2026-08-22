@@ -23,11 +23,11 @@ import urllib.request
 from pathlib import Path
 
 REPO = "nizba06/agentguard"
-TAG = "v1.0.0"
+TAG = "v1.2.0"
 RELEASE = f"https://github.com/{REPO}/releases/download/{TAG}"
 FILES = ("risk_scorer.onnx", "model.sha256")
 TOKENIZER_FILES = ("tokenizer.json", "tokenizer_config.json")
-UA = "inter-agent-guard/1.1.0"
+UA = "inter-agent-guard/1.2.0"
 
 
 def _models_dir() -> Path:

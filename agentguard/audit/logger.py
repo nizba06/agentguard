@@ -90,6 +90,11 @@ class AppendOnlyLogger:
         if self._log_path and self._log_path.exists():
             self._resume_chain()
 
+    @property
+    def log_path(self) -> Path | None:
+        """Destination file for entries, or None when logging to memory only."""
+        return self._log_path
+
     def _seal_key_path(self) -> Path | None:
         if self._log_path is None:
             return None

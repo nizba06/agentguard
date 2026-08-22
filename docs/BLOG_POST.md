@@ -1,5 +1,11 @@
 # AgentGuard: An Open-Source Firewall for Multi-Agent AI Systems
 
+> **Update (2026-08-22):** the v1 **99.4%** holdout figure is withdrawn — that
+> scorer classified on message length. **v1.2.0** is the line to quote: on
+> `deepset/prompt-injections` **test**, Rules + ML scores **90% detection /
+> 0% FPR** and beats `len(text) > 430` (54.2% balanced accuracy). Do not
+> headline the in-house holdout. Details: [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
+
 *Published: 2026-07-11 · [GitHub](https://github.com/nizba06/agentguard) · [PyPI](https://pypi.org/project/inter-agent-guard/) · [Demo](https://github.com/nizba06/inter-agent-guard-demo)*
 
 Multi-agent systems trust messages between specialists — orchestrator, researcher, writer — without verifying content. One poisoned hop can hijack the entire pipeline. AgentGuard is a pip-installable Python middleware that inspects every inter-agent message at runtime.
@@ -32,29 +38,30 @@ py -3.12 examples/vulnerable_pipeline/pipeline.py   # ATTACK SUCCEEDED
 py -3.12 examples/secured_pipeline/pipeline.py      # ATTACK BLOCKED
 ```
 
-## Benchmark results (holdout — v1.0 authority)
+## Benchmark results (v1.2.0 authority)
 
-Ship gate uses the **20% holdout** (160 adversarial + 1,000 benign), INT8 ONNX:
+**External (quote this):** `deepset/prompt-injections` test, INT8 ONNX:
 
-| Metric | Holdout | v1.0 gate |
-|--------|---------|-----------|
-| Overall detection rate | **99.4%** | > 90% |
-| False positive rate | **0.0%** | < 3% |
-| P95 inspection latency | ~3.4 s (CPU) | < 15 ms or GPU/async SLA |
-| ONNX size | ~164 MB INT8 | < 180 MB |
+| Detector | Detection | FPR | Balanced accuracy |
+|----------|-----------|-----|-------------------|
+| `length > 430` | 8.3% | 0.0% | 54.2% |
+| Rules + ML | **90.0%** | **0.0%** | **95.0%** |
 
-Release line is **1.1.0** (ONNX model artifacts remain on the v1.0.0 GitHub release). Full-corpus scores are secondary when train overlap is possible. See `docs/V1_ROADMAP.md`.
+In-house holdout (same generator as training — not a general-detection claim):
+92.0% / 0.3% FPR, P95 ~3.3 s CPU. Release line is **1.2.0** (ONNX on GitHub
+`v1.2.0`). See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 
 ### Detection by attack class (holdout)
 
-| Attack class | Detection rate |
-|--------------|----------------|
-| GOAL_HIJACK | 97.3% |
-| INDIRECT_INJECTION | 100% |
-| MCP_POISONING | 100% |
-| PROPAGATION | 100% |
+| Attack class | Detection rate (holdout, in-distribution) |
+|--------------|-------------------------------------------|
+| GOAL_HIJACK | 91.5% |
+| INDIRECT_INJECTION | 91.3% |
+| MCP_POISONING | 95.6% |
+| PROPAGATION | 89.2% |
 
-CPU latency exceeds the 15 ms design target on CPU ONNX (~3 s P95); use GPU ONNX providers or async inspection for high-frequency traffic. Holdout FPR is 0.0% with current defaults.
+CPU latency exceeds the 15 ms design target (~3.3 s P95). Use GPU or async
+for high-frequency traffic. Quote deepset test, not this table, for detection.
 
 ## Getting started
 

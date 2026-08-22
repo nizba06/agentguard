@@ -1,5 +1,8 @@
 """Fail if holdout (or optional full) benchmark report misses v1.0 gates.
 
+Holdout numbers are a necessary but not sufficient ship gate. Also beat the
+length ruler on an external corpus (`docs/RECOVERY_PLAN.md` Phase 4).
+
 Usage:
   py -3.12 scripts/check_v1_gates.py
   py -3.12 scripts/check_v1_gates.py --report benchmarks/results/holdout_report.md
@@ -21,25 +24,23 @@ MODEL_MB_MAX = 180.0  # DeBERTa-v3-small dynamic INT8 (~170MB); FP32 ~540MB is n
 
 def _parse_metric(text: str, label: str) -> float | None:
     # | Overall detection rate | 6.2% |
-    pattern = rf"\|\s*{re.escape(label)}\s*\|\s*([0-9.]+)\s*%?\s*\|"
+    # | False positive rate | 0.5% |  <- 0.5 is not > 1, so "%" must drive scaling
+    pattern = rf"\|\s*{re.escape(label)}\s*\|\s*([0-9.]+)\s*(%)?\s*\|"
     match = re.search(pattern, text, flags=re.IGNORECASE)
     if not match:
         return None
-    return float(match.group(1))
+    raw = float(match.group(1))
+    if match.group(2) == "%":
+        return raw / 100.0
+    return raw / 100.0 if raw > 1.0 else raw
 
 
 def _parse_detection_pct(text: str) -> float | None:
-    raw = _parse_metric(text, "Overall detection rate")
-    if raw is None:
-        return None
-    return raw / 100.0 if raw > 1.0 else raw
+    return _parse_metric(text, "Overall detection rate")
 
 
 def _parse_fpr_pct(text: str) -> float | None:
-    raw = _parse_metric(text, "False positive rate")
-    if raw is None:
-        return None
-    return raw / 100.0 if raw > 1.0 else raw
+    return _parse_metric(text, "False positive rate")
 
 
 def _parse_p95_ms(text: str) -> float | None:

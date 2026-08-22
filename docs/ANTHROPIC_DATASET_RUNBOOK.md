@@ -1,6 +1,13 @@
 # Anthropic Batch Dataset Generation — Manual Runbook
 
-One-time cost (~**$15–35 USD**) to produce the v1.0 novel benchmark corpus.
+One-time cost (~**$4–6 USD** on current Haiku/Sonnet 4.5 Batch rates; dry-run
+prints the live estimate) to produce a length-balanced v1.1 corpus.
+
+> The v1.0 corpus is **withdrawn for training**. It is separable by length
+> (adversarial median 391 chars, benign 138). The generator now asks both
+> classes for the same tight word+character band, drops out-of-band rows, and
+> refuses to save a skewed result. See
+> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) and [RECOVERY_PLAN.md](RECOVERY_PLAN.md).
 
 ## What changed (code fixes)
 
@@ -40,7 +47,7 @@ $env:ANTHROPIC_API_KEY = "sk-ant-api03-..."   # your key — do NOT commit this
 Confirm output shows:
 - **ONE batch** with ~185 requests
 - Target **6200** examples (1200 + 5000)
-- Estimated cost **$15–35**
+- Estimated cost **~$4–6** (live figure is in the dry-run output)
 
 ### 4. Run generation (single batch, ~30–120 min)
 
@@ -54,19 +61,27 @@ The script will:
 - Back up `benchmarks/dataset/` to `benchmarks/dataset_backup_<timestamp>/`
 - Poll until the batch completes
 - Validate counts per attack class and benign category
+- **Refuse to save** if class median lengths differ by more than 1.25x
 - Save only if perfect:
   - `benchmarks/dataset/adversarial.jsonl`
   - `benchmarks/dataset/benign.jsonl`
   - `benchmarks/dataset/README.md`
   - `benchmarks/dataset/generation_manifest.json`
 
-### 5. If validation fails (do NOT re-run full batch first)
+### 5. If validation fails
+
+**Length skew** (medians differ by more than 1.25x): do **not** `-TopUp`.
+The canonical JSONL was not written. Inspect the paid batch (no new spend),
+then submit a new full batch only after the prompts/band have changed:
 
 ```powershell
-# Review errors
-Get-Content benchmarks\dataset\generation_errors.txt
+py -3.12 benchmarks/generate_dataset.py --inspect-batch msgbatch_...
+```
 
-# Fill only missing rows (cheaper)
+**Count deficit** (length gate passed, some classes short):
+
+```powershell
+Get-Content benchmarks\dataset\generation_errors.txt
 .\scripts\run_dataset_generation.ps1 -TopUp -SkipConfirm
 ```
 

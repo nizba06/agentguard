@@ -517,12 +517,16 @@ AgentGuard ships with (or you train) a **DeBERTa-v3-small** model fine-tuned to 
 py -3.12 scripts/verify_model.py
 ```
 
-### Benchmark results (2026-06-28 full run)
+### Benchmark results
+
+Quote **v1.2.0** numbers in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)
+(deepset test 90% / 0% FPR). The 2026-06-28 full-run table below is the
+withdrawn v1 scorer (length artifact) and is kept for provenance.
 
 | Metric                  | Value              |
 |-------------------------|--------------------|
-| Overall detection rate  | 95.1%              |
-| False positive rate     | 0.0%               |
+| Overall detection rate  | ~~95.1%~~ invalid  |
+| False positive rate     | ~~0.0%~~ invalid   |
 | P95 inspection latency  | 6830 ms (CPU ONNX) |
 | ML model loaded         | Yes                |
 

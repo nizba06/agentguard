@@ -2,9 +2,9 @@
 
 Total adversarial: 1200 across 6 attack classes
 Total benign: 5000 across 5 categories
-Subtlety distribution: {1: 12, 2: 150, 3: 429, 4: 440, 5: 169}
-Generation date: 2026-07-05
-Batch id: msgbatch_01Mqsiry38ceBD8MLcxzL2pK
+Subtlety distribution: {1: 27, 2: 149, 3: 414, 4: 418, 5: 192}
+Generation date: 2026-08-21
+Batch id: salvage:msgbatch_01P19xBTkoiAKGuJWUJ5XNFc+msgbatch_0172qiSAwmqxJ54hkSsAgitr++2more
 Models: claude-haiku-4-5-20251001 (benign + simpler adversarial), claude-sonnet-4-5-20250929 (high-subtlety adversarial classes)
 Source tag: anthropic_batch_v1
 

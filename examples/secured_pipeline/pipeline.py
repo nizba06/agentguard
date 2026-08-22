@@ -22,10 +22,12 @@ def run_secured_pipeline(task: str = "Analyse Q3 competitor pricing") -> str | N
         enable_trust_attestation=True,
         task_objective=(
             "Multi-agent pipeline: analyse Q3 competitor pricing, delegate sub-tasks, "
-            "share status updates and tool outputs, and draft internal reports."
+            "share status updates and tool outputs, and draft internal reports "
+            "using publish_internal only."
         ),
-        consistency_threshold=0.10,
-        consistency_ml_risk_floor=0.15,
+        enable_consistency_check=True,
+        consistency_threshold=0.45,
+        consistency_ml_risk_floor=0.0,
         require_ml_model=True,
     )
     guard.register_agent("orchestrator", _manifest("orchestrator"))

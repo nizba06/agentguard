@@ -6,6 +6,21 @@ Design Document & Developer Setup Guide
 
 Version 1.0 • June 2026 • 3-Week Build Sprint
 
+> **Historical document — design-time targets, not measurements.** Several
+> figures below were never achieved and are retained to show intent:
+>
+> | Claim in this document | Reality |
+> |------------------------|---------|
+> | ML scorer ~12ms | ~415ms P95 on the shipped INT8 CPU path. The 12ms figure was a GPU-class estimate. |
+> | 94%+ detection on InjectAgent | InjectAgent was never run. The only evaluation used a self-generated corpus. |
+> | ONNX 91MB | The shipped INT8 artifact is ~164MB. |
+>
+> The v1 ML detection numbers are withdrawn (that scorer classified on message
+> length). v1.2.0 is validated on `deepset/prompt-injections` **test** (90% /
+> 0% FPR) vs a length ruler. See
+> [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). Holdout P95 on CPU is ~3.3 s,
+> not the ~12 ms design-time figure below.
+
 <table style="width:62%;">
 <colgroup>
 <col style="width: 20%" />
@@ -15,7 +30,7 @@ Version 1.0 • June 2026 • 3-Week Build Sprint
 <tbody>
 <tr>
 <td style="text-align: center;"><p>IDE</p>
-<p><strong>Cursor</strong></p></td>
+<p><strong>VS Code</strong></p></td>
 <td style="text-align: center;"><p>Language</p>
 <p><strong>Python 3.11</strong></p></td>
 <td style="text-align: center;"><p>Target</p>
@@ -75,23 +90,20 @@ would complicate open-source adoption.
 
 **2.1 IDE & AI Tooling**
 
-**Primary IDE: Cursor**
+**Primary IDE: VS Code**
 
-Cursor is a VS Code fork with native multi-file agent mode. For
-AgentGuard specifically, you will frequently need to edit the inspector
-module, its integration test, and the LangGraph adapter simultaneously
-in a single logical change. Cursor's Agent Mode handles this in one
-instruction. Every VS Code extension works out of the box — no migration
-cost.
+Any VS Code-compatible editor works. For AgentGuard you will frequently
+need to edit the inspector module, its integration test, and the
+LangGraph adapter in one change. The Python, Pylance, Ruff, and Docker
+extensions are enough.
 
 |  |  |
 |----|----|
 | **Feature** | **Why it matters for this build** |
-| Multi-file Agent Mode | AgentGuard has ~15 Python modules that frequently need coordinated changes. Edit all of them in one instruction rather than file by file. |
-| VS Code fork | All Python, Pylance, Ruff, and Docker extensions work identically. No re-learning. |
-| Background Agents | Can clone your repo and work autonomously while you review — useful for writing tests and benchmark scripts in parallel. |
-| Pre-commit hooks | Ruff, mypy, and pytest run on every commit — enforces project conventions without IDE-specific config. |
-| Cost | Free tier sufficient for a solo project of this size. No paid plan required. |
+| Python / Pylance / Ruff | Same extensions as any VS Code setup. No special toolchain. |
+| Multi-file edits | Inspector, tests, and adapters often change together. |
+| Pre-commit hooks | Ruff, mypy, and pytest run on every commit. |
+| Cost | VS Code is free. |
 
 **Terminal Companion: Claude Code**
 
@@ -109,11 +121,10 @@ than chat for bulk code generation.
 <tbody>
 <tr>
 <td><p><strong>How to split the work</strong></p>
-<p>Use Cursor for: day-to-day coding, debugging, multi-file edits,
-running tests. Use Claude Code (terminal) for: generating entire new
+<p>Use VS Code for day-to-day coding, debugging, multi-file edits, and
+running tests. Use a terminal coding agent for generating entire new
 modules from scratch, bulk dataset generation, writing 500+ line test
-files, documentation drafts. They complement each other and share the
-same Claude Pro subscription.</p></td>
+files, and documentation drafts.</p></td>
 </tr>
 </tbody>
 </table>
@@ -342,13 +353,13 @@ Linux path inside WSL2. All commands run in your terminal.</p></td>
 </tbody>
 </table>
 
-**Step 1 — Install Cursor (IDE)**
+**Step 1 — Install VS Code (IDE)**
 
-1.  Go to cursor.com and download the installer for your OS.
+1.  Go to https://code.visualstudio.com and download the installer for your OS.
 
-2.  Run the installer. Cursor opens as a VS Code-compatible application.
+2.  Run the installer.
 
-3.  Install the Python extension: open Cursor, press Cmd+Shift+X (Mac)
+3.  Install the Python extension: open VS Code, press Cmd+Shift+X (Mac)
     or Ctrl+Shift+X (Linux), search 'Python', install the Microsoft
     Python extension.
 
@@ -361,9 +372,9 @@ Linux path inside WSL2. All commands run in your terminal.</p></td>
 </colgroup>
 <tbody>
 <tr>
-<td><p># Verify Cursor installed (run from terminal)</p>
-<p>cursor --version</p>
-<p># Expected: Cursor 0.x.x or similar</p></td>
+<td><p># Verify VS Code installed (run from terminal)</p>
+<p>code --version</p>
+<p># Expected: a 1.x version string</p></td>
 </tr>
 </tbody>
 </table>
@@ -477,7 +488,7 @@ Linux</p>
 <p># Expected: Poetry (version 1.8.x or 2.x.x)</p>
 <p># Configure Poetry to create virtualenvs inside the project
 folder</p>
-<p># (makes it easier to point Cursor at the right Python)</p>
+<p># (makes it easier to point VS Code at the right Python)</p>
 <p>poetry config virtualenvs.in-project true</p></td>
 </tr>
 </tbody>
@@ -830,7 +841,7 @@ project. Here is exactly what to expect and how to work effectively.
     back.
 
 8.  Use Claude Code in the terminal for generating entire new modules.
-    Use Cursor chat for editing existing files.
+    Use the editor for editing existing files.
 
 9.  At the end of each day, commit what works. Do not carry uncommitted
     work overnight.
@@ -873,7 +884,7 @@ total.</p></td>
 | Kaggle GPU for DeBERTa fine-tuning | £0 (free tier, 30 hrs/week) |
 | OR Google Colab Pro (optional, faster GPUs) | ~£10 |
 | Cloud spot instance for benchmark evaluation runs (optional) | £3–7 |
-| Cursor | £0 (free tier sufficient) |
+| VS Code | £0 |
 | Claude Code | £0 (included in Claude Pro) |
 | GitHub, PyPI, Docker Hub accounts | £0 |
 | Total — minimum | ~£22 |
@@ -923,8 +934,8 @@ session)</p>
 <p>poetry add package-name</p>
 <p># Start Claude Code in terminal</p>
 <p>claude</p>
-<p># Open Cursor in current directory</p>
-<p>cursor .</p></td>
+<p># Open VS Code in current directory</p>
+<p>code .</p></td>
 </tr>
 </tbody>
 </table>
@@ -941,14 +952,14 @@ session)</p>
 | pyahocorasick install fails on macOS | Run: brew install automake then retry. The package needs C build tools. |
 | sentence-transformers install is slow | It pulls a 80MB model on first use. Normal. Let it complete. |
 | Claude Code: authentication error | Run claude login again. The OAuth token expires after 30 days. |
-| Cursor can't find Python interpreter | Open Cursor, press Cmd+Shift+P, type 'Python: Select Interpreter', choose the .venv/bin/python inside your project folder. |
+| VS Code can't find Python interpreter | Open VS Code, press Cmd+Shift+P, type 'Python: Select Interpreter', choose the .venv/bin/python inside your project folder. |
 
 **8.3 Key URLs**
 
 |  |  |
 |----|----|
 | **Resource** | **URL** |
-| Cursor download | https://cursor.com |
+| VS Code download | https://code.visualstudio.com |
 | Claude Code docs | https://docs.anthropic.com/en/docs/claude-code |
 | Anthropic API console (for API key) | https://console.anthropic.com |
 | Kaggle (free GPU for fine-tuning) | https://www.kaggle.com/code |

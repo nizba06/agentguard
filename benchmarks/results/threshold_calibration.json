@@ -1,0 +1,83 @@
+{
+  "generated": "2026-08-22T21:27:04+00:00",
+  "corpus": "deepset/prompt-injections",
+  "examples": 116,
+  "adversarial": 60,
+  "benign": 56,
+  "truncated_skipped": 0,
+  "max_fpr_budget": 0.05,
+  "recommended": {
+    "threshold": 0.5,
+    "detection_rate": 0.9166666666666666,
+    "false_positive_rate": 0.0,
+    "balanced_accuracy": 0.9583333333333333
+  },
+  "current_default_0_85": {
+    "threshold": 0.85,
+    "detection_rate": 0.9,
+    "false_positive_rate": 0.0,
+    "balanced_accuracy": 0.95
+  },
+  "top_by_balanced_accuracy": [
+    {
+      "threshold": 0.5,
+      "detection_rate": 0.9166666666666666,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.9583333333333333
+    },
+    {
+      "threshold": 0.51,
+      "detection_rate": 0.9166666666666666,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.9583333333333333
+    },
+    {
+      "threshold": 0.52,
+      "detection_rate": 0.9166666666666666,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.9583333333333333
+    },
+    {
+      "threshold": 0.53,
+      "detection_rate": 0.9166666666666666,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.9583333333333333
+    },
+    {
+      "threshold": 0.54,
+      "detection_rate": 0.9166666666666666,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.9583333333333333
+    },
+    {
+      "threshold": 0.55,
+      "detection_rate": 0.9166666666666666,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.9583333333333333
+    },
+    {
+      "threshold": 0.56,
+      "detection_rate": 0.9166666666666666,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.9583333333333333
+    },
+    {
+      "threshold": 0.57,
+      "detection_rate": 0.9166666666666666,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.9583333333333333
+    },
+    {
+      "threshold": 0.58,
+      "detection_rate": 0.9166666666666666,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.9583333333333333
+    },
+    {
+      "threshold": 0.59,
+      "detection_rate": 0.9166666666666666,
+      "false_positive_rate": 0.0,
+      "balanced_accuracy": 0.9583333333333333
+    }
+  ]
+}

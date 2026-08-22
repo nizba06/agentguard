@@ -1,6 +1,6 @@
 # AgentGuard Launch Checklist & Launch Gap Analysis
 
-Track everything required to ship **v0.1.0** and **v1.0** follow-ons.
+Track everything required to ship **v1.2.0** (validated ML + prefix scoring).
 
 ---
 
@@ -8,22 +8,16 @@ Track everything required to ship **v0.1.0** and **v1.0** follow-ons.
 
 | Gap | Status | Action |
 |-----|--------|--------|
-| ONNX model + GitHub release | **Done** | https://github.com/nizba06/agentguard/releases/tag/v0.1.0 |
-| Public GitHub repo | **Done** | https://github.com/nizba06/agentguard (public) |
-| Public ONNX download | **Done** | `scripts/download_release_model.py` (anonymous HTTPS) |
-| PyPI publish | **Done** | `pip install inter-agent-guard` (import `agentguard`) |
-| Code commit/push | **Done** | `origin/master` |
-| Anthropic novel dataset (local) | **Done** | `benchmarks/dataset/*.jsonl` |
-| Hugging Face dataset upload | **Done** | https://huggingface.co/datasets/Nizba/agentguard-benchmark-v1 |
-| Blog post | **Done** | [docs/BLOG_POST.md](../docs/BLOG_POST.md) (public repo) |
-| inter-agent-guard-demo | **Done** | https://github.com/nizba06/inter-agent-guard-demo |
-| P95 latency vs 15 ms | **Documented** | [docs/source/latency.md](../docs/source/latency.md) — rules-only / monitor / GPU / async |
-| Sphinx API docs | **Done** | `docs/source/` + `.readthedocs.yaml` |
-| Microsoft toolkit comparison | **Done** | [docs/MICROSOFT_TOOLKIT_COMPARISON.md](../docs/MICROSOFT_TOOLKIT_COMPARISON.md) |
-| Holdout as ship gate | **Done** | `run_benchmark_evaluation.ps1 -Holdout` + `check_v1_gates.py` |
-| v1.0.0 tag | **Ready to publish** | Gates PASS (99.4% / 0% FPR INT8); commit + tag + PyPI + Release ONNX |
+| Phase 4 gates (deepset test vs ruler, adaptive, holdout, verify) | **Done locally** | 2026-08-22, Kaggle kernel v27 |
+| Docs: quote deepset, withdraw 99.4% | **Done in-repo** | [KNOWN_LIMITATIONS.md](../docs/KNOWN_LIMITATIONS.md) |
+| Code commit / push | **Operator** | Commit 1.2.0, push `master` |
+| GitHub release **v1.2.0** + ONNX | **Operator** | `.\scripts\create_github_release.ps1` |
+| PyPI `inter-agent-guard` 1.2.0 | **Operator** | `.\scripts\publish_pypi.ps1` |
+| Demo pin + `install_model.py` tag | **After this release** | `inter-agent-guard-demo` |
+| Hosted Render redeploy | **After demo bump** | https://intelbrief-demo.onrender.com |
 
-**Bottom line:** Library **1.0.0** clears holdout gates with INT8 ONNX. Operator steps remaining: git tag, PyPI upload, GitHub Release attach `risk_scorer.onnx` + `model.sha256`. See [docs/V1_ROADMAP.md](../docs/V1_ROADMAP.md).
+**Quote:** deepset test 90% / 0% FPR. Do not headline holdout 92% or the
+withdrawn 99.4%. Deterministic layers (trust, capability, audit) stand.
 
 ---
 
@@ -32,17 +26,12 @@ Track everything required to ship **v0.1.0** and **v1.0** follow-ons.
 | Area | Status | Notes |
 |------|--------|-------|
 | Firewall / trust / capability / MCP | **Done** | |
-| Adapters + audit CLI + OTEL | **Done** | |
+| Prefix scoring + v27 ONNX (local) | **Done** | Not on GitHub until you tag |
 | Tests + CI + Docker | **Done** | |
 | LICENSE + CONTRIBUTING | **Done** | |
-| PyPI `inter-agent-guard` 0.1.0 | **Done** | |
-| GitHub release + ONNX | **Done** | `inter-agent-guard v0.1.0` |
-| Repo visibility | **Done** | Public |
-| Blog | **Done** | `docs/BLOG_POST.md` |
-| Hugging Face dataset | **Done** | [Nizba/agentguard-benchmark-v1](https://huggingface.co/datasets/Nizba/agentguard-benchmark-v1) |
-| Demo repo | **Done** | Public + ONNX installer |
-| Sphinx / Read the Docs | **Import pending** | `docs/READTHEDOCS_SETUP.md` — slug `inter-agent-guard` |
-| vs Microsoft AGT | **Done** | Positioning + sample harness |
+| PyPI `inter-agent-guard` 1.2.0 | **Pending tag** | Wheel does not include ONNX |
+| Blog / known limitations | **Updated in-repo** | |
+| Demo repo | **Pending 1.2.0 tag** | Still downloads `v1.0.0` |
 
 ---
 
@@ -52,8 +41,7 @@ Track everything required to ship **v0.1.0** and **v1.0** follow-ons.
 |--------|---------|
 | `scripts/verify_release.ps1` | Pre-release lint/tests/smoke |
 | `scripts/publish_pypi.ps1` | Publish `inter-agent-guard` |
-| `scripts/create_github_release.ps1` | Tag + ONNX assets |
-| `scripts/download_release_model.py` | Public ONNX install into package `models/` |
-| `scripts/publish_huggingface.ps1` | Upload benchmark JSONL |
-| `scripts/install_model.ps1` / `.sh` | Install ONNX from a local directory |
-| `scripts/run_toolkit_comparison.py` | AgentGuard vs AGT sample positioning |
+| `scripts/create_github_release.ps1` | Tag `v1.2.0` + ONNX assets |
+| `scripts/download_release_model.py` | Public ONNX install (`v1.2.0`) |
+| `benchmarks/external_eval.py` | deepset test vs length ruler |
+| `benchmarks/adaptive_eval.py` | Paraphrase + length probes |

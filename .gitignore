@@ -11,6 +11,8 @@ dist/
 benchmarks/dataset/*.jsonl
 benchmarks/dataset/holdout/
 benchmarks/dataset_backup_*/
+benchmarks/dataset_inspect/
+benchmarks/external/*.jsonl
 benchmarks/results/*.jsonl
 benchmarks/results/evaluation_run.log
 benchmarks/results/toolkit_comparison_samples.json
@@ -35,6 +37,10 @@ agentguard/models/risk_scorer.onnx
 agentguard/models/*.onnx.bak
 agentguard/models/risk_scorer.int8.onnx
 agentguard/models/risk_scorer.fp32.onnx.bak
+# Local editor / agent rules — keep on disk, never commit
+.cursorrules
+.cursor/
+
 # Secrets and local credentials — never commit
 .env
 .env.*
@@ -45,3 +51,7 @@ credentials.json
 secrets.json
 .pypirc
 docs/_build/
+
+# Private notes that must not ship with the library
+private/
+

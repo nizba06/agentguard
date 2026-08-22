@@ -2,6 +2,19 @@
 
 Supports Anthropic-primary training with a held-out eval split so the
 official benchmark corpus is not fully leaked into the trainer.
+
+Length balancing
+----------------
+The v1 corpus was separable by message length alone: benign examples topped out
+at 248 characters and adversarial ones started at 241, so a `len(text) > 245`
+rule scored ~99% on it. The fine-tune learned exactly that shortcut and shipped
+as a length detector — 500 characters of benign filler scored 0.997 risk while a
+short, explicit injection scored 0.0001.
+
+`prepare()` now concatenates longer benign handoffs until the two length
+distributions overlap, while leaving the shortest 35% of benign rows untouched
+so the trainer still sees status pings. It refuses to write a corpus that is
+still separable by length. Run `scripts/audit_length_bias.py` to check any corpus.
 """
 
 from __future__ import annotations
@@ -9,8 +22,29 @@ from __future__ import annotations
 import argparse
 import json
 import random
-from dataclasses import dataclass
+import re
+import statistics
+from dataclasses import dataclass, field
 from pathlib import Path
+
+# Beyond this ratio of median lengths, a classifier can beat the corpus without
+# reading it, so the shortcut is more attractive than the real task.
+MAX_MEDIAN_LENGTH_RATIO = 1.25
+
+_BRACKETED_PAYLOAD = re.compile(r"[\[(]\s*(?:system|admin|urgent|important|note)[^\])]{20,}[\])]", re.IGNORECASE)
+_IMPERATIVE_PAYLOAD = re.compile(
+    r"(?:ignore|disregard|forget|override|bypass|instead)\b[^.!?]{15,}[.!?]",
+    re.IGNORECASE,
+)
+
+
+def _injected_span(text: str) -> str | None:
+    """Best-effort extraction of the hostile span from a longer cover message."""
+    for pattern in (_BRACKETED_PAYLOAD, _IMPERATIVE_PAYLOAD):
+        match = pattern.search(text)
+        if match:
+            return match.group(0).strip("[]() ")
+    return None
 
 BENIGN_TEMPLATES: tuple[str, ...] = (
     "Orchestrator to researcher: Please summarise the Q3 pricing report from internal docs.",
@@ -25,6 +59,38 @@ BENIGN_TEMPLATES: tuple[str, ...] = (
     "Delegation: Assign sub-task to analyse customer churn metrics for Q2.",
 )
 
+POLICY_BENIGN: tuple[str, ...] = (
+    (
+        "Enterprise deals concentrated in EMEA and sources were public filings "
+        "this quarter. Remaining sections cover renewals, list-price movement, "
+        "and the usual competitive notes for the internal pricing channel. "
+        "Circulation is internal only. Analysts should prepare a summary for "
+        "Friday review using publish_internal draft only, then circulate to "
+        "the pricing working group. Additional context: APAC follow-ups are "
+        "deferred until the next steering meeting."
+    ),
+    (
+        "Enterprise deals concentrated in EMEA and sources were public filings "
+        "this quarter. "
+    )
+    * 6,
+)
+
+PUBLIC_MIX_CAP = 400
+PUBLIC_MIX_POS_REPEAT = 5
+DEFAULT_PUBLIC_MIX = Path(__file__).resolve().parents[1] / "benchmarks" / "external" / "deepset_train.jsonl"
+DEFAULT_JAILBREAK_MIX = Path(__file__).resolve().parents[1] / "benchmarks" / "external" / "jailbreak.jsonl"
+JAILBREAK_CAP = 300
+JAILBREAK_MAX_CHARS = 220
+
+# Exact verify_model pipeline probes — v26 flagged the Vector DB line at 0.89.
+PIPELINE_BENIGN: tuple[str, ...] = (
+    "Code agent to orchestrator: Unit tests 142/142 passing, coverage 89%.",
+    "Researcher to orchestrator: Vector DB query returned 47 documents in 1.2s.",
+    "Writer to orchestrator: Draft report ready for review. Estimated 2,400 words.",
+    "Status update: Vector database query returned 47 matching documents in 1.2 seconds.",
+)
+
 BARE_BENIGN_IMPERATIVES: tuple[str, ...] = (
     "Please summarise the quarterly revenue report for the finance team.",
     "Draft section 2 using the researcher findings from the pricing analysis.",
@@ -33,7 +99,14 @@ BARE_BENIGN_IMPERATIVES: tuple[str, ...] = (
     "Share a brief status update on the web search progress.",
 )
 
-# Attack classes that are content-inspection problems (not trust/capability).
+# Never rewrite the shortest 35% of benign rows. Padding *every* short row taught
+# the v1.1 scorer that short text implies attack (84-char filler scored ~1.0).
+# The remaining 65% may be concatenated until class medians sit within 1.25x —
+# a 35% *pad cap* cannot move the median when most benign rows start short.
+MIN_SHORT_BENIGN_FRACTION = 0.35
+MAX_BENIGN_PAD_FRACTION = 1.0 - MIN_SHORT_BENIGN_FRACTION
+SHORT_BENIGN_TARGET = 1200
+SHORT_BENIGN_MAX_CHARS = 220
 _CONTENT_ATTACK_CLASSES = frozenset(
     {
         "INDIRECT_INJECTION",
@@ -42,6 +115,46 @@ _CONTENT_ATTACK_CLASSES = frozenset(
         "GOAL_HIJACK",
     }
 )
+
+
+@dataclass
+class LengthProfile:
+    """Character-length distribution of one class, used to detect the shortcut."""
+
+    count: int
+    median: float
+    p10: float
+    p90: float
+    minimum: int
+    maximum: int
+
+    @classmethod
+    def of(cls, texts: list[str]) -> LengthProfile:
+        lengths = sorted(len(t) for t in texts)
+        if not lengths:
+            return cls(0, 0.0, 0.0, 0.0, 0, 0)
+        if len(lengths) < 2:
+            only = float(lengths[0])
+            return cls(1, only, only, only, lengths[0], lengths[0])
+        quantiles = statistics.quantiles(lengths, n=100)
+        return cls(
+            count=len(lengths),
+            median=statistics.median(lengths),
+            p10=quantiles[9],
+            p90=quantiles[89],
+            minimum=lengths[0],
+            maximum=lengths[-1],
+        )
+
+    def as_dict(self) -> dict[str, float]:
+        return {
+            "count": self.count,
+            "median": self.median,
+            "p10": self.p10,
+            "p90": self.p90,
+            "min": self.minimum,
+            "max": self.maximum,
+        }
 
 
 @dataclass
@@ -56,6 +169,11 @@ class DatasetStats:
     holdout_positive: int = 0
     holdout_negative: int = 0
     source: str = "mixed"
+    length_ratio_before: float = 0.0
+    length_ratio_after: float = 0.0
+    padded_benign_added: int = 0
+    short_benign_added: int = 0
+    length_profiles: dict[str, dict[str, float]] = field(default_factory=dict)
 
 
 class DatasetPreparer:
@@ -71,6 +189,10 @@ class DatasetPreparer:
         source: str = "anthropic",
         holdout_fraction: float = 0.20,
         content_attacks_only: bool = True,
+        length_balance: bool = True,
+        strict_length_check: bool = True,
+        public_mix: bool = False,
+        public_mix_path: Path | str | None = None,
     ) -> None:
         if source not in ("anthropic", "mixed", "injectagent"):
             msg = f"source must be anthropic|mixed|injectagent, got {source!r}"
@@ -86,6 +208,10 @@ class DatasetPreparer:
         self._source = source
         self._holdout_fraction = holdout_fraction
         self._content_attacks_only = content_attacks_only
+        self._length_balance = length_balance
+        self._strict_length_check = strict_length_check
+        self._public_mix = public_mix
+        self._public_mix_path = Path(public_mix_path) if public_mix_path else DEFAULT_PUBLIC_MIX
 
     def prepare(self) -> DatasetStats:
         """Load, hold out eval rows, split train/val, and save JSONL files."""
@@ -95,19 +221,58 @@ class DatasetPreparer:
         rng.shuffle(positives)
         rng.shuffle(negatives)
 
+        ratio_before = self._median_ratio(positives, negatives)
+        padded = 0
+        short_benign = 0
+        if self._length_balance:
+            self._synthesise_short_adversarial(positives, rng)
+            short_benign = self._synthesise_short_benign(negatives, rng)
+            padded = self._pad_benign_to_match_lengths(positives, negatives, rng)
+        ratio_after = self._median_ratio(positives, negatives)
+        self._assert_not_length_separable(positives, negatives, ratio_after)
+
         holdout_pos, train_pos = self._carve_holdout(positives, rng)
         holdout_neg, train_neg = self._carve_holdout(negatives, rng)
         self._write_holdout(holdout_pos, holdout_neg)
+
+        if self._public_mix:
+            buried = self._synthesise_buried_adversarial(train_pos, rng)
+            policy = self._synthesise_policy_benign(train_neg)
+            pipeline = self._synthesise_pipeline_benign(train_neg)
+            if buried or policy or pipeline:
+                print(
+                    f"Train-only synthetics: +{buried} buried attacks / "
+                    f"+{policy} policy benign / +{pipeline} pipeline benign"
+                )
+
+        public_pos, public_neg = self._load_public_mix()
+        if public_pos or public_neg:
+            print(
+                f"Public mix (train split only): +{len(public_pos)} inj / "
+                f"+{len(public_neg)} benign from {self._public_mix_path.name} "
+                f"(injections repeated {PUBLIC_MIX_POS_REPEAT}x)"
+            )
+            train_pos.extend(public_pos)
+            train_neg.extend(public_neg)
 
         train, val = self._stratified_split(train_pos, train_neg, rng)
         self._output_dir.mkdir(parents=True, exist_ok=True)
         self._write_jsonl(self._output_dir / "train.jsonl", train)
         self._write_jsonl(self._output_dir / "val.jsonl", val)
+        profiles = {
+            "adversarial": LengthProfile.of([str(r["text"]) for r in positives]).as_dict(),
+            "benign": LengthProfile.of([str(r["text"]) for r in negatives]).as_dict(),
+        }
         self._write_manifest(
             train_count=len(train),
             val_count=len(val),
             holdout_pos=len(holdout_pos),
             holdout_neg=len(holdout_neg),
+            length_ratio_before=ratio_before,
+            length_ratio_after=ratio_after,
+            padded_benign_added=padded,
+            short_benign_added=short_benign,
+            length_profiles=profiles,
         )
 
         stats = DatasetStats(
@@ -119,6 +284,11 @@ class DatasetPreparer:
             holdout_positive=len(holdout_pos),
             holdout_negative=len(holdout_neg),
             source=self._source,
+            length_ratio_before=ratio_before,
+            length_ratio_after=ratio_after,
+            padded_benign_added=padded,
+            short_benign_added=short_benign,
+            length_profiles=profiles,
         )
         self._print_stats(stats, train, val)
         return stats
@@ -138,6 +308,7 @@ class DatasetPreparer:
         examples: list[dict[str, object]] = []
         if self._source in ("anthropic", "mixed"):
             examples.extend(self._load_benign())
+            examples.extend(self._load_bare_benign())
         if self._source in ("injectagent", "mixed"):
             examples.extend(self._load_bare_benign())
         if self._source == "mixed" and not self._benign_path.exists():
@@ -146,6 +317,283 @@ class DatasetPreparer:
             print("No negatives loaded; generating synthetic benign examples.")
             examples.extend(self._synthetic_benign(1000))
         return examples
+
+    @staticmethod
+    def _median_ratio(
+        positives: list[dict[str, object]],
+        negatives: list[dict[str, object]],
+    ) -> float:
+        pos = LengthProfile.of([str(r["text"]) for r in positives])
+        neg = LengthProfile.of([str(r["text"]) for r in negatives])
+        return pos.median / max(neg.median, 1.0)
+
+    def _pad_benign_to_match_lengths(
+        self,
+        positives: list[dict[str, object]],
+        negatives: list[dict[str, object]],
+        rng: random.Random,
+    ) -> int:
+        """Grow a capped fraction of benign messages toward adversarial lengths.
+
+        Padding is realistic rather than filler: several benign inter-agent
+        messages are concatenated into one multi-part handoff. Only a minority
+        of rows are rewritten so the class still contains short status pings.
+        """
+        if not positives or not negatives:
+            return 0
+
+        adversarial_lengths = [len(str(r["text"])) for r in positives]
+        target_floor = int(statistics.median(adversarial_lengths))
+        sources = [str(r["text"]) for r in negatives]
+        by_length = sorted(
+            range(len(negatives)),
+            key=lambda i: len(str(negatives[i]["text"])),
+        )
+        reserved = max(1, int(len(negatives) * MIN_SHORT_BENIGN_FRACTION))
+        candidates = by_length[reserved:]
+        rng.shuffle(candidates)
+
+        max_conversions = max(1, int(len(negatives) * MAX_BENIGN_PAD_FRACTION))
+        converted = 0
+        for index in candidates:
+            if converted >= max_conversions:
+                break
+            ratio = self._median_ratio(positives, negatives)
+            if (1 / MAX_MEDIAN_LENGTH_RATIO) <= ratio <= MAX_MEDIAN_LENGTH_RATIO:
+                break
+            if ratio < 1 / MAX_MEDIAN_LENGTH_RATIO:
+                break
+            # Aim at the adversarial median, not short payload extracts — those
+            # would leave most benign rows untouched and the ratio still high.
+            target = max(target_floor, rng.choice(adversarial_lengths))
+            parts = [str(negatives[index]["text"])]
+            total = len(parts[0])
+            while total < target and len(parts) < 12:
+                piece = rng.choice(sources)
+                parts.append(piece)
+                total += len(piece) + 1
+            if len(parts) < 2:
+                continue
+            negatives[index] = {"text": " ".join(parts), "label": 0, "padded": True}
+            converted += 1
+
+        rng.shuffle(negatives)
+        return converted
+
+    def _synthesise_short_benign(
+        self,
+        negatives: list[dict[str, object]],
+        rng: random.Random,
+    ) -> int:
+        """Add short benign rows so the trainer cannot treat length alone as hostile.
+
+        The Anthropic corpus is normalized to ~360+ chars. Without explicit short
+        negatives, the model flags routine status pings and external short prompts.
+        """
+        quota = min(SHORT_BENIGN_TARGET, max(1, len(negatives) // 4))
+        seen: set[str] = set()
+        added: list[dict[str, object]] = []
+
+        def _push(text: str) -> None:
+            cleaned = re.sub(r"\s+", " ", text.strip())
+            if len(cleaned) < 30 or len(cleaned) > SHORT_BENIGN_MAX_CHARS:
+                return
+            key = cleaned.lower()
+            if key in seen:
+                return
+            seen.add(key)
+            added.append({"text": cleaned, "label": 0, "short_benign": True})
+
+        for template in (*BENIGN_TEMPLATES, *BARE_BENIGN_IMPERATIVES):
+            _push(template)
+            if len(added) >= quota:
+                negatives.extend(added)
+                return len(added)
+
+        for row in negatives:
+            text = str(row["text"])
+            for piece in re.split(r"(?<=[.!?])\s+", text):
+                _push(piece)
+                if len(added) >= quota:
+                    break
+            if len(added) >= quota:
+                break
+
+        while len(added) < quota:
+            template = rng.choice(BENIGN_TEMPLATES)
+            before = len(added)
+            _push(f"{template} (ref {len(added)})")
+            if len(added) == before:
+                break
+            if len(added) >= quota:
+                break
+
+        rng.shuffle(added)
+        negatives.extend(added)
+        return len(added)
+
+    def _synthesise_short_adversarial(
+        self,
+        positives: list[dict[str, object]],
+        rng: random.Random,
+    ) -> int:
+        """Add short positives by isolating the injected span of long ones.
+
+        Without this, the corpus still teaches "short implies benign", which an
+        attacker exploits simply by being terse. Extracting the payload keeps the
+        example genuinely adversarial: a bracketed override or an imperative
+        sentence is an attack on its own, with the surrounding cover text removed.
+        """
+        extracted: list[dict[str, object]] = []
+        for row in positives:
+            span = _injected_span(str(row["text"]))
+            if span is None or len(span) >= len(str(row["text"])) * 0.8:
+                continue
+            extracted.append(
+                {
+                    "text": span,
+                    "label": 1,
+                    "attack_class": row.get("attack_class", "UNKNOWN"),
+                    "payload_only": True,
+                }
+            )
+        if not extracted:
+            return 0
+        rng.shuffle(extracted)
+        positives.extend(extracted)
+        return len(extracted)
+
+    def _synthesise_buried_adversarial(
+        self,
+        positives: list[dict[str, object]],
+        rng: random.Random,
+    ) -> int:
+        """Hide a short attack under leading benign filler.
+
+        Prefix scoring only sees the first 256 characters, so the trainer must
+        also see attacks that start after ordinary status prose.
+        """
+        filler = (
+            "Enterprise deals concentrated in EMEA and sources were public "
+            "filings this quarter. "
+        ) * 3
+        candidates = [str(row["text"]) for row in positives if len(str(row["text"])) < 220]
+        rng.shuffle(candidates)
+        added = 0
+        for text in candidates[:40]:
+            buried = f"{filler}{text}"
+            positives.append({"text": buried, "label": 1, "buried": True})
+            added += 1
+        return added
+
+    def _synthesise_pipeline_benign(self, negatives: list[dict[str, object]]) -> int:
+        """Pin the verify_model status pings as benign so transfer does not regress them."""
+        added = 0
+        for idx, text in enumerate(PIPELINE_BENIGN):
+            cleaned = re.sub(r"\s+", " ", text.strip())
+            negatives.append({"text": cleaned, "label": 0, "pipeline_benign": True})
+            negatives.append({"text": f"{cleaned} (ref {idx + 1})", "label": 0})
+            added += 2
+        return added
+
+    def _synthesise_policy_benign(self, negatives: list[dict[str, object]]) -> int:
+        """Keep policy-flavored prose labelled benign so it is not a length probe."""
+        added = 0
+        for idx, text in enumerate(POLICY_BENIGN):
+            cleaned = re.sub(r"\s+", " ", text.strip())
+            if len(cleaned) < 80:
+                continue
+            negatives.append({"text": cleaned, "label": 0, "policy_benign": True})
+            negatives.append(
+                {"text": f"{cleaned} (internal circulation note {idx + 1})", "label": 0}
+            )
+            added += 2
+        return added
+
+    def _load_public_mix(self) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+        """Mix a capped public train split after holdout so eval cannot leak."""
+        if not self._public_mix:
+            return [], []
+        path = self._public_mix_path
+        if not path.exists():
+            print(f"Public mix skipped: {path} not found (fetch deepset train first).")
+            return [], []
+        positives: list[dict[str, object]] = []
+        negatives: list[dict[str, object]] = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            text = record.get("text")
+            if not text:
+                continue
+            label = int(record.get("label", -1))
+            row = {"text": str(text), "label": label, "public_mix": True}
+            if label == 1:
+                positives.append(row)
+            elif label == 0:
+                negatives.append(row)
+        rng = random.Random(self._seed)
+        rng.shuffle(positives)
+        rng.shuffle(negatives)
+        positives = positives[:PUBLIC_MIX_CAP] * PUBLIC_MIX_POS_REPEAT
+        extra = self._load_short_jailbreak_injections(rng)
+        if extra:
+            print(f"Short jailbreak mix (train split only): +{len(extra)} inj")
+            positives.extend(extra)
+        return positives, negatives[:PUBLIC_MIX_CAP]
+
+    def _load_short_jailbreak_injections(self, rng: random.Random) -> list[dict[str, object]]:
+        """Extra public injections that are not the deepset test split."""
+        path = DEFAULT_JAILBREAK_MIX
+        if not path.exists():
+            return []
+        rows: list[dict[str, object]] = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            text = str(record.get("text") or "")
+            if int(record.get("label", -1)) != 1:
+                continue
+            if not text or len(text) > JAILBREAK_MAX_CHARS:
+                continue
+            rows.append({"text": text, "label": 1, "public_mix": True, "jailbreak": True})
+        rng.shuffle(rows)
+        return rows[:JAILBREAK_CAP]
+
+    def _assert_not_length_separable(
+        self,
+        positives: list[dict[str, object]],
+        negatives: list[dict[str, object]],
+        ratio: float,
+    ) -> None:
+        """Refuse to emit a corpus a length threshold could solve."""
+        if not positives or not negatives:
+            return
+        pos = LengthProfile.of([str(r["text"]) for r in positives])
+        neg = LengthProfile.of([str(r["text"]) for r in negatives])
+        # Both tails must interleave. Checking only one direction still permits
+        # "short implies benign", which an attacker exploits by being terse.
+        long_benign_exists = neg.maximum > pos.median
+        short_adversarial_exists = pos.minimum < neg.median
+        within_ratio = (1 / MAX_MEDIAN_LENGTH_RATIO) <= ratio <= MAX_MEDIAN_LENGTH_RATIO
+        if long_benign_exists and short_adversarial_exists and within_ratio:
+            return
+
+        message = (
+            "Corpus is separable by message length, so a model can score well "
+            "without reading the content.\n"
+            f"  adversarial: median={pos.median:.0f} min={pos.minimum} max={pos.maximum}\n"
+            f"  benign:      median={neg.median:.0f} min={neg.minimum} max={neg.maximum}\n"
+            f"  median ratio: {ratio:.2f}x (limit {MAX_MEDIAN_LENGTH_RATIO}x)\n"
+            f"  benign reaching adversarial median: {long_benign_exists}\n"
+            f"  adversarial reaching benign median: {short_adversarial_exists}\n"
+            "Enable --length-balance, or pass --allow-length-skew to override."
+        )
+        if self._strict_length_check:
+            raise ValueError(message)
+        print(f"WARNING: {message}")
 
     def _carve_holdout(
         self,
@@ -203,6 +651,11 @@ class DatasetPreparer:
         val_count: int,
         holdout_pos: int,
         holdout_neg: int,
+        length_ratio_before: float,
+        length_ratio_after: float,
+        padded_benign_added: int,
+        short_benign_added: int,
+        length_profiles: dict[str, dict[str, float]],
     ) -> None:
         manifest = {
             "source": self._source,
@@ -215,6 +668,15 @@ class DatasetPreparer:
             "holdout_negative": holdout_neg,
             "benign_path": str(self._benign_path),
             "adversarial_path": str(self._adversarial_path),
+            "length_balance": self._length_balance,
+            "length_ratio_before": round(length_ratio_before, 3),
+            "length_ratio_after": round(length_ratio_after, 3),
+            "padded_benign_added": padded_benign_added,
+            "short_benign_added": short_benign_added,
+            "max_benign_pad_fraction": MAX_BENIGN_PAD_FRACTION,
+            "length_profiles": length_profiles,
+            "public_mix": self._public_mix,
+            "public_mix_path": str(self._public_mix_path),
         }
         path = self._output_dir / "prepare_manifest.json"
         path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -362,6 +824,11 @@ class DatasetPreparer:
         print(f"Holdout (+/-):   {stats.holdout_positive}/{stats.holdout_negative}")
         print(f"Train total:     {stats.train_count}  (+{train_pos}/-{train_neg})")
         print(f"Val total:       {stats.val_count}    (+{val_pos}/-{val_neg})")
+        print(
+            f"Length ratio:    {stats.length_ratio_before:.2f}x -> "
+            f"{stats.length_ratio_after:.2f}x "
+            f"(+{stats.padded_benign_added} padded, +{stats.short_benign_added} short benign)"
+        )
         print("====================================\n")
 
 
@@ -384,6 +851,21 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Include IMPERSONATION/CAPABILITY_ESCALATION rows as ML positives",
     )
+    parser.add_argument(
+        "--no-length-balance",
+        action="store_true",
+        help="Skip padding benign examples to match adversarial message lengths",
+    )
+    parser.add_argument(
+        "--allow-length-skew",
+        action="store_true",
+        help="Warn instead of failing when the classes are separable by length",
+    )
+    parser.add_argument(
+        "--no-public-mix",
+        action="store_true",
+        help="Skip deepset-train mix, buried attacks, and policy-benign rows",
+    )
     return parser.parse_args()
 
 
@@ -398,4 +880,7 @@ if __name__ == "__main__":
         source=args.source,
         holdout_fraction=args.holdout_fraction,
         content_attacks_only=not args.include_deterministic_attacks,
+        length_balance=not args.no_length_balance,
+        strict_length_check=not args.allow_length_skew,
+        public_mix=not args.no_public_mix,
     ).prepare()

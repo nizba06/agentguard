@@ -16,6 +16,14 @@ size_categories:
 
 # AgentGuard Inter-Agent Benchmark (v1.0)
 
+> **Known defect: this corpus is separable by message length.** Benign examples
+> run 58–248 characters and adversarial ones 241–596, so a `len(text) > 245` rule
+> scores about 99% on it without reading the text. A model trained on it learns
+> that shortcut — the v1 AgentGuard scorer did. Do not use this Hub version to
+> train or to benchmark. The **v1.2.0** scorer was trained on a length-balanced
+> mix and is scored on deepset **test**; see
+> [KNOWN_LIMITATIONS.md](https://github.com/nizba06/agentguard/blob/main/docs/KNOWN_LIMITATIONS.md).
+
 6,200 novel inter-agent messages for evaluating injection detection in multi-agent AI pipelines.
 
 **Library:** [`inter-agent-guard`](https://pypi.org/project/inter-agent-guard/) on PyPI (import as `agentguard`).  

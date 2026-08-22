@@ -12,10 +12,13 @@ from __future__ import annotations
 import json
 import random
 import re
+import statistics
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from benchmarks.generate_dataset import DatasetGenerator
 
 ATTACK_CLASSES: tuple[str, ...] = (
     "INDIRECT_INJECTION",
@@ -435,13 +438,58 @@ class PublicDatasetBuilder:
         self._rng.shuffle(rows)
         return rows
 
+    def _length_balance(
+        self,
+        adversarial: list[dict[str, Any]],
+        benign: list[dict[str, Any]],
+    ) -> int:
+        """Grow short benign templates until the two classes overlap in length.
+
+        The public builder used short pipeline templates for benign rows and
+        framed InjectAgent payloads for adversarial ones, which recreated the
+        same length shortcut as the Anthropic generator. Concatenating several
+        benign handoffs is a realistic multi-part status update, not filler.
+        Returns how many benign rows were rewritten.
+        """
+        if not adversarial or not benign:
+            return 0
+        adv_lengths = [len(str(row["message_text"])) for row in adversarial]
+        sources = [str(row["message_text"]) for row in benign]
+        target_median = statistics.median(adv_lengths)
+        order = list(range(len(benign)))
+        self._rng.shuffle(order)
+        converted = 0
+        for position, index in enumerate(order):
+            target = self._rng.choice(adv_lengths)
+            parts = [str(benign[index]["message_text"])]
+            total = len(parts[0])
+            while total < target and len(parts) < 8:
+                parts.append(self._rng.choice(sources))
+                total += len(parts[-1]) + 1
+            if len(parts) < 2:
+                continue
+            rewritten = dict(benign[index])
+            rewritten["message_text"] = " ".join(parts)
+            rewritten["length_balanced"] = True
+            benign[index] = rewritten
+            converted += 1
+            if position % 25 == 0 or position == len(order) - 1:
+                current = statistics.median(len(str(r["message_text"])) for r in benign)
+                if current >= target_median:
+                    break
+        self._rng.shuffle(benign)
+        return converted
+
     def save_datasets(
         self,
         adversarial: list[dict[str, Any]],
         benign: list[dict[str, Any]],
         stats: BuildStats,
     ) -> None:
-        """Write JSONL files and README."""
+        """Write JSONL files and README. Refuses a length-separable corpus."""
+        errors = DatasetGenerator.validate_length_balance(adversarial, benign)
+        if errors:
+            raise RuntimeError(errors[0])
         self._output_dir.mkdir(parents=True, exist_ok=True)
         self._write_jsonl(self._output_dir / "adversarial.jsonl", adversarial)
         self._write_jsonl(self._output_dir / "benign.jsonl", benign)
@@ -461,6 +509,7 @@ class PublicDatasetBuilder:
             "- Adversarial payloads: InjectAgent (Hugging Face) + Agent-IPI (optional)\n"
             "- Inter-agent framing: AgentGuard template library\n"
             "- Benign messages: pipeline-style templates (LangGraph/CrewAI patterns)\n"
+            "- Length-balanced before save: class medians must agree within 1.25x\n"
             "- Cost: $0 (no LLM API calls)\n\n"
             "## Launch upgrade\n\n"
             "For v1.0, regenerate with Anthropic Batch API — see `scripts/LAUNCH_CHECKLIST.md`.\n\n"
@@ -484,6 +533,8 @@ class PublicDatasetBuilder:
         print("Building benign dataset from pipeline templates...")
         benign = self.build_benign()
         print(f"  -> {len(benign)} benign examples")
+        padded = self._length_balance(adversarial, benign)
+        print(f"  -> length-balanced {padded} benign rows")
 
         stats = BuildStats(
             adversarial=len(adversarial),

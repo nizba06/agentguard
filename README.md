@@ -125,7 +125,7 @@ Full guide: [Latency / deployment modes](https://inter-agent-guard.readthedocs.i
    # PowerShell: .\scripts\install_model.ps1 -SourceDir .\path\to\model\dir
    ```
 
-   Sources: [GitHub Releases v1.0.0](https://github.com/nizba06/agentguard/releases/tag/v1.0.0), local training, or Kaggle (`.\scripts\download_kaggle_model.ps1`).
+   Sources: [GitHub Releases v1.2.0](https://github.com/nizba06/agentguard/releases/tag/v1.2.0), local training, or Kaggle (`.\scripts\download_kaggle_model.ps1`).
 
 2. **Confirm health**:
 
@@ -254,19 +254,25 @@ Full corpus (may overlap training data — not a ship gate):
 
 Results: `benchmarks/results/report.md`
 
-### Latest results — **holdout is the v1.0 source of truth**
+### Latest results (v1.2.0)
 
-Uncontaminated 20% holdout (`benchmarks/dataset/holdout/`, 160 adversarial + 1,000 benign), **INT8 ONNX** (2026-07-15):
+**Quote the external table**, not the in-house holdout. On
+`deepset/prompt-injections` **test** (116 rows; train split used in training),
+Rules + ML at risk > 0.85 vs a length ruler that reads nothing:
 
-| Metric | Holdout | v1.0 gate |
-|--------|---------|-----------|
-| Overall detection rate | **99.4%** | > 90% |
-| False positive rate | **0.0%** | < 3% |
-| P95 inspection latency | ~3.4 s (CPU INT8) | < 15 ms **or** published GPU/async SLA |
-| ONNX model size | ~164 MB INT8 | < 180 MB |
-| ML model loaded | Yes (`verify_model.py` PASS) | Required for enforce+ML |
+| Detector | Detection | FPR | Balanced accuracy |
+|----------|-----------|-----|-------------------|
+| `length > 430` | 8.3% | 0.0% | 54.2% |
+| Rules + ML | **90.0%** | **0.0%** | **95.0%** |
 
-Package version: **1.1.0** (ONNX assets still published under GitHub release **v1.0.0**). CPU ML P95 does not meet the original 15 ms design target — use rules-only, GPU, or async for high-QPS (see [latency guide](https://inter-agent-guard.readthedocs.io/en/latest/latency.html)).
+In-house holdout (same Claude generator as training — regression only):
+**92.0% detection / 0.3% FPR**, P95 **~3.3 s** CPU. The v1 **99.4%** figure
+is withdrawn (that scorer classified on message length). Full caveats:
+**[docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)**.
+
+Package version: **1.2.0**. ONNX assets: GitHub release **v1.2.0**. CPU ML P95
+does not meet the original 15 ms design target — use rules-only, GPU, or async
+for high-QPS (see [latency guide](https://inter-agent-guard.readthedocs.io/en/latest/latency.html)).
 
 ```powershell
 .\scripts\run_benchmark_evaluation.ps1 -Holdout -RequireModel
@@ -301,6 +307,8 @@ See [training/kaggle_notebook.ipynb](training/kaggle_notebook.ipynb).
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [REQUIREMENTS.md](docs/REQUIREMENTS.md)
 - [DESIGN.md](docs/DESIGN.md)
+- [Known limitations](docs/KNOWN_LIMITATIONS.md)
+- [Release notes v1.2.0](docs/RELEASE_NOTES_v1.2.0.md)
 - [Release notes v1.1.0](docs/RELEASE_NOTES_v1.1.0.md)
 - [Release notes v1.0.0](docs/RELEASE_NOTES_v1.0.0.md)
 - [Launch checklist](scripts/LAUNCH_CHECKLIST.md)

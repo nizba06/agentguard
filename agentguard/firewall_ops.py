@@ -122,6 +122,31 @@ class FirewallEngine:
                 ),
             )
 
+    def reconfigure(
+        self,
+        *,
+        mode: str | None = None,
+        task_objective: str | None = None,
+        audit_log_path: str | None = None,
+    ) -> None:
+        """Retarget a live engine without reloading the ONNX model.
+
+        Loading the scorer costs hundreds of megabytes and several seconds, so
+        long-lived services keep one engine and serve many requests from it.
+        Without this, per-request settings silently keep the values they had when
+        the engine was first built — the caller thinks it switched to monitor mode
+        and is still enforcing, or writes audit entries into an earlier request's
+        log file.
+        """
+        if mode is not None:
+            if mode not in ("enforce", "monitor"):
+                raise ValueError(f"mode must be 'enforce' or 'monitor', got {mode!r}")
+            self.mode = mode
+        if task_objective is not None:
+            self.consistency.set_task_objective(task_objective)
+        if audit_log_path is not None and str(audit_log_path) != str(self.logger.log_path):
+            self.logger = AppendOnlyLogger(audit_log_path)
+
     def register_agent(self, agent_id: str, manifest: CapabilityManifest) -> None:
         if manifest.agent_id != agent_id:
             raise ValueError(f"Manifest agent_id '{manifest.agent_id}' != '{agent_id}'")

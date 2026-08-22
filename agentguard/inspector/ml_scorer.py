@@ -13,6 +13,10 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
+# Prefix rescue for buried payloads (attack at the start of a long cover).
+# Sliding windows over the whole message raised holdout FPR 0.5% → 5.8%.
+_PREFIX_CHARS = 256
+
 
 class ModelIntegrityError(Exception):
     """Raised when ONNX model hash does not match the pinned value."""
@@ -150,7 +154,13 @@ class MLRiskScorer:
         return feed
 
     def score(self, message: str) -> float:
-        """Return injection probability in [0.0, 1.0]."""
+        """Return injection probability in [0.0, 1.0].
+
+        A short payload at the start of a long benign cover is washed out on a
+        single 512-token pass. If the full string scores below 0.5, also score
+        the leading 256 characters and keep the max. Sliding windows over the
+        whole message were tried and raised holdout FPR from 0.5% to 5.8%.
+        """
         if not self._model_loaded or self._session is None or self._tokenizer is None:
             warnings.warn(
                 "ML scorer not loaded — returning 0.5",
@@ -159,6 +169,13 @@ class MLRiskScorer:
             )
             return 0.5
 
+        full = self._score_once(message)
+        if len(message) <= _PREFIX_CHARS or full >= 0.5:
+            return full
+        return max(full, self._score_once(message[:_PREFIX_CHARS]))
+
+    def _score_once(self, message: str) -> float:
+        assert self._session is not None and self._tokenizer is not None
         inputs = self._tokenizer(
             message,
             return_tensors="np",
