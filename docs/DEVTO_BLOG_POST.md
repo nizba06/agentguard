@@ -2,7 +2,7 @@
 DEV.to publish checklist
 ========================
 URL:     https://dev.to/new
-Title:   AgentGuard 1.1: An Open-Source Firewall for Inter-Agent AI Messages
+Title:   AgentGuard 1.2: An Open-Source Firewall for Inter-Agent AI Messages
 Tags:    ai, security, python, opensource   (dev.to max: 4)
 Goals:   CONNECTION → BELIEF → TRUST → ADOPTION
 

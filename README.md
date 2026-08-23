@@ -313,6 +313,7 @@ See [training/kaggle_notebook.ipynb](training/kaggle_notebook.ipynb).
 - [REQUIREMENTS.md](docs/REQUIREMENTS.md)
 - [DESIGN.md](docs/DESIGN.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
+- [Community launch (Show HN)](docs/COMMUNITY_LAUNCH.md)
 - [Release notes v1.2.0](docs/RELEASE_NOTES_v1.2.0.md)
 - [Release notes v1.1.0](docs/RELEASE_NOTES_v1.1.0.md)
 - [Release notes v1.0.0](docs/RELEASE_NOTES_v1.0.0.md)
