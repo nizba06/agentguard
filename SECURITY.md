@@ -4,8 +4,13 @@
 
 | Version | Supported          |
 | ------- | -------------------- |
+| 1.2.x   | :white_check_mark:   |
+| 1.1.x   | :white_check_mark:   |
 | 1.0.x   | :white_check_mark:   |
 | 0.1.x   | :white_check_mark:   |
+
+Security fixes are published for the latest **1.2.x** release. Upgrade via
+`pip install -U inter-agent-guard`.
 
 ## Reporting a Vulnerability
 
@@ -39,3 +44,10 @@ Out of scope:
 ## Safe Harbor
 
 Good-faith security research that follows this policy will not be pursued as a terms-of-service violation. Do not access data you do not own, disrupt production systems, or exfiltrate user data when testing.
+
+## Security documentation
+
+- [Threat model](docs/THREAT_MODEL.md)
+- [OWASP ASI mapping](docs/OWASP_ASI_MAPPING.md)
+- [Known limitations](docs/KNOWN_LIMITATIONS.md)
+- [Reviewer packet](docs/OWASP_REVIEWER_PACKET.md) — repro steps for security review

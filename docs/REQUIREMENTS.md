@@ -782,6 +782,11 @@ attacks on the host system.
 
 **9.2 OWASP Agentic Security Initiative Coverage**
 
+> **External review:** the authoritative honest mapping is
+> [docs/OWASP_ASI_MAPPING.md](OWASP_ASI_MAPPING.md) (Partial / Full / None with
+> gaps). The table below is the original design intent; prefer the mapping doc
+> for security audiences.
+
 |  |  |  |
 |----|----|----|
 | **OWASP ASI 2026 Risk** | **AgentGuard Layer** | **Coverage** |

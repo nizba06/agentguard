@@ -303,6 +303,11 @@ See [training/kaggle_notebook.ipynb](training/kaggle_notebook.ipynb).
 
 - **[Read the Docs](https://inter-agent-guard.readthedocs.io/)** — quickstart, latency, API (import repo once: [setup guide](docs/READTHEDOCS_SETUP.md))
 - [Technical blog](docs/BLOG_POST.md)
+- **Security review**
+  - [Threat model](docs/THREAT_MODEL.md)
+  - [OWASP ASI mapping](docs/OWASP_ASI_MAPPING.md)
+  - [Reviewer packet](docs/OWASP_REVIEWER_PACKET.md) — repro steps for OWASP / community review
+  - [Security policy](SECURITY.md)
 - [Microsoft toolkit comparison](docs/MICROSOFT_TOOLKIT_COMPARISON.md)
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [REQUIREMENTS.md](docs/REQUIREMENTS.md)

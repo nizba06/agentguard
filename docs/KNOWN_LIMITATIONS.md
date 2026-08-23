@@ -6,8 +6,8 @@ this workspace (Kaggle kernel
 `nizbau/agentguard-deberta-risk-scorer-training`).
 
 These weights ship with package **1.2.0** and GitHub release **v1.2.0**.
-Until that tag exists on GitHub, `scripts/download_release_model.py` cannot
-fetch them. `pip install inter-agent-guard==1.1.0` still gets the old wheel.
+Install via `pip install inter-agent-guard` and
+`python scripts/download_release_model.py`, or use the release assets directly.
 
 ---
 
@@ -92,7 +92,7 @@ classes and refuses a length-separable corpus
 | Trust verifier | Ed25519 envelopes (sender, recipient, nonce, payload) | High — `tests/test_trust.py` |
 | Capability enforcer | YAML manifests, monotonic attenuation | High — `tests/test_capability.py` |
 | Audit log | Hash-chained JSONL + HMAC tip seal | High — `tests/test_audit_logger.py` |
-| ML scorer | DeBERTa-v3-small, prefix scoring, v27 weights | Validated on deepset **test** vs a length ruler. Not a general PI detector. Not on PyPI yet. |
+| ML scorer | DeBERTa-v3-small, prefix scoring, v27 weights | Validated on deepset **test** vs a length ruler. Not a general PI detector. ONNX via GitHub Releases, not in the PyPI wheel. |
 | Rule filter | Aho-Corasick over a fixed public pattern set | Medium — speed bump. Paraphrases miss the rules; v27 ML now flags the adaptive `rule-*` probes. |
 | Consistency check | Sentence-transformer similarity to a task objective | Medium — on-topic hostility still passes |
 

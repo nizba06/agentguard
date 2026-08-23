@@ -31,6 +31,7 @@ withdrawn 99.4%. Deterministic layers (trust, capability, audit) stand.
 | PyPI `inter-agent-guard` 1.2.0 | **Pending tag** | Wheel does not include ONNX |
 | Blog / known limitations | **Updated in-repo** | |
 | Demo repo | **Local only** | Pin `>=1.2.0`; download GitHub `v1.2.0`. No hosted URL. |
+| OWASP review prep | **Done in-repo** | [OWASP_REVIEWER_PACKET.md](../docs/OWASP_REVIEWER_PACKET.md) |
 
 ---
 
