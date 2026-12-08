@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("langchain")
 
-from langchain.messages import AIMessage, HumanMessage, ToolMessage  # noqa: E402
+from langchain.messages import AIMessage, HumanMessage, RemoveMessage, ToolMessage  # noqa: E402
 
 from agentguard import AgentGuard, AgentGuardException, CapabilityManifest  # noqa: E402
 from agentguard.adapters.langchain import (  # noqa: E402
@@ -51,11 +51,16 @@ def test_clean_user_input_passes(guard: AgentGuard) -> None:
 
 def test_injected_user_input_short_circuits(guard: AgentGuard, tmp_path: Path) -> None:
     mw = AgentGuardMiddleware(guard)
-    result = mw.before_agent({"messages": [HumanMessage(ATTACK)]}, None)
+    # Pin the id: newer langchain-core auto-assigns one, older leaves it None,
+    # and the middleware only emits RemoveMessage for messages that have one.
+    result = mw.before_agent({"messages": [HumanMessage(ATTACK, id="attack-1")]}, None)
     assert result is not None
     assert result["jump_to"] == "end"
-    assert isinstance(result["messages"][0], AIMessage)
-    assert result["messages"][0].content == USER_INPUT_QUARANTINED_MESSAGE
+    *removals, notice = result["messages"]
+    # The injected input is scrubbed from state, then replaced by the notice.
+    assert [(type(m), m.id) for m in removals] == [(RemoveMessage, "attack-1")]
+    assert isinstance(notice, AIMessage)
+    assert notice.content == USER_INPUT_QUARANTINED_MESSAGE
     entry = last_audit_entry(tmp_path)
     assert entry["action"] == "QUARANTINE"
     assert entry["sender_id"] == "user"
