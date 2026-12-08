@@ -132,6 +132,10 @@ follow_imports_for_stubs = true
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# Tests import the repo-root `benchmarks` and `training` packages, which are
+# not installed with the wheel. Bare `pytest` (as CI runs it) does not put the
+# repo root on sys.path; `python -m pytest` does, which hid this locally.
+pythonpath = ["."]
 addopts = "--cov=agentguard --cov-report=term-missing --cov-fail-under=85"
 markers = [
     "ml_model: opt in to auto-loading the bundled ONNX risk scorer",
