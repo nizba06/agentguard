@@ -795,10 +795,10 @@ attacks on the host system.
 | ASI03 Identity and Privilege Abuse | Layer 2 — Ed25519 trust attestation | Full |
 | ASI04 Agentic Supply Chain Vulnerabilities | Layer 1 (MCP output inspection) + Layer 3 (tool allowlists) | Partial |
 | ASI05 Unexpected Code Execution | Layer 3 — capability manifest enforcement blocks shell/code tools | Full |
-| ASI06 Insecure Inter-Agent Communication | All three layers applied at every inter-agent boundary | Full |
-| ASI07 Human-Agent Trust Exploitation | Layer 2 + alert routing to human review queue | Partial |
-| ASI08 Memory and Context Poisoning | Layer 1 applied to retrieval results | Partial |
-| ASI09 Cascading Failures | Message quarantine prevents propagation; circuit-breaker alert on repeated violations | Full |
+| ASI06 Memory and Context Poisoning | Layer 1 applied to retrieval results | Partial |
+| ASI07 Insecure Inter-Agent Communication | All three layers applied at every inter-agent boundary | Full |
+| ASI08 Cascading Failures | Message quarantine prevents propagation; circuit-breaker alert on repeated violations | Full |
+| ASI09 Human-Agent Trust Exploitation | Layer 2 + alert routing to human review queue | Partial |
 | ASI10 Rogue Agents | Layer 2 — unsigned messages rejected at every inter-agent boundary | Full |
 
 **10. Open Research Questions**

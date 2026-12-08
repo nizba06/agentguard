@@ -55,3 +55,12 @@ docs/_build/
 # Private notes that must not ship with the library
 private/
 
+
+# Local editor state and scratch output
+.idea/
+kaggle-*/
+benchmarks/dataset/generation_errors.txt
+audit.jsonl.*
+# Office exports and decks live outside the repo
+docs/*.docx
+docs/*.pptx

@@ -20,7 +20,7 @@ messages** and **MCP tool outputs** in multi-agent AI pipelines. It combines:
 transfer-tested on a public corpus with **published limits** — including a
 withdrawn v1 length-bias defect we documented publicly.
 
-We are seeking feedback on **ASI06 inter-agent communication**, **ASI02 tool
+We are seeking feedback on **ASI07 inter-agent communication**, **ASI02 tool
 misuse**, and **ASI03 identity** coverage — not claiming full ASI Top 10
 compliance.
 

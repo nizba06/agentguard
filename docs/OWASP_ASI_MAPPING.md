@@ -74,7 +74,17 @@ Last verified: **2026-08-23** · Release **v1.2.0** · See
 
 ---
 
-## ASI06 — Insecure Inter-Agent Communication
+## ASI06 — Memory and Context Poisoning
+
+| | |
+|---|---|
+| **Rating** | **Partial** |
+| **Mechanisms** | `inspect_content` / middleware can score retrieval results or history segments before model ingestion |
+| **Gaps** | No vector-DB integration; no persistent memory sanitisation; coverage depends on caller wrapping retrieval output |
+
+---
+
+## ASI07 — Insecure Inter-Agent Communication
 
 | | |
 |---|---|
@@ -85,33 +95,23 @@ Last verified: **2026-08-23** · Release **v1.2.0** · See
 
 ---
 
-## ASI07 — Human–Agent Trust Exploitation
-
-| | |
-|---|---|
-| **Rating** | **Partial** |
-| **Mechanisms** | User input can be inspected via LangChain middleware `before_agent`; audit log for review |
-| **Gaps** | No built-in human-in-the-loop UI or approval queue; alert routing is integrator responsibility |
-
----
-
-## ASI08 — Memory and Context Poisoning
-
-| | |
-|---|---|
-| **Rating** | **Partial** |
-| **Mechanisms** | `inspect_content` / middleware can score retrieval results or history segments before model ingestion |
-| **Gaps** | No vector-DB integration; no persistent memory sanitisation; coverage depends on caller wrapping retrieval output |
-
----
-
-## ASI09 — Cascading Failures
+## ASI08 — Cascading Failures
 
 | | |
 |---|---|
 | **Rating** | **Partial** |
 | **Mechanisms** | Quarantine/block on violation stops downstream delivery; hash-chained audit log |
 | **Gaps** | No built-in circuit breaker product; repeated violations require external monitoring on audit output |
+
+---
+
+## ASI09 — Human–Agent Trust Exploitation
+
+| | |
+|---|---|
+| **Rating** | **Partial** |
+| **Mechanisms** | User input can be inspected via LangChain middleware `before_agent`; audit log for review |
+| **Gaps** | No built-in human-in-the-loop UI or approval queue; alert routing is integrator responsibility |
 
 ---
 
@@ -134,14 +134,14 @@ Last verified: **2026-08-23** · Release **v1.2.0** · See
 | ASI03 Identity abuse | Partial | Trust Verifier |
 | ASI04 Supply chain | Partial | MCP inspector + manifests |
 | ASI05 Code execution | Full / Partial | Capability Enforcer |
-| ASI06 Inter-agent comms | Partial | All layers at boundaries |
-| ASI07 Human trust | Partial | Middleware + audit |
-| ASI08 Memory poisoning | Partial | Message Inspector (when wrapped) |
-| ASI09 Cascading failures | Partial | Quarantine + audit |
+| ASI06 Memory poisoning | Partial | Message Inspector (when wrapped) |
+| ASI07 Inter-agent comms | Partial | All layers at boundaries |
+| ASI08 Cascading failures | Partial | Quarantine + audit |
+| ASI09 Human trust | Partial | Middleware + audit |
 | ASI10 Rogue agents | Partial | Trust Verifier + content |
 
 **Strongest deterministic claims:** ASI02, ASI03 (impersonation), ASI05 (when
-manifests deny execution tools), ASI06 (signed + inspected hops).
+manifests deny execution tools), ASI07 (signed + inspected hops).
 
 **Do not claim:** full ASI Top 10 compliance or general prompt-injection
 detection. Quote deepset test **90% / 0% FPR** only as a transfer benchmark.

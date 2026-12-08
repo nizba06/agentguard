@@ -5,8 +5,6 @@ Inter-agent security firewall for multi-agent AI systems (LangChain, LangGraph, 
 **PyPI:** `pip install inter-agent-guard` · **Import / CLI:** `agentguard`  
 **Docs:** [inter-agent-guard.readthedocs.io](https://inter-agent-guard.readthedocs.io/) · [Blog post](docs/BLOG_POST.md) · [Demo](https://github.com/nizba06/inter-agent-guard-demo)
 
-> **Docs not loading yet?** Import the repo on Read the Docs once — see [docs/READTHEDOCS_SETUP.md](docs/READTHEDOCS_SETUP.md). Until then: [quickstart on GitHub](https://github.com/nizba06/agentguard/blob/master/docs/source/quickstart.md).
-
 AgentGuard intercepts every message between agents and enforces three runtime controls:
 
 1. **Message Inspector** — Aho-Corasick rule filter + DeBERTa ML scorer + consistency check
@@ -301,7 +299,7 @@ See [training/kaggle_notebook.ipynb](training/kaggle_notebook.ipynb).
 
 ## Documentation
 
-- **[Read the Docs](https://inter-agent-guard.readthedocs.io/)** — quickstart, latency, API (import repo once: [setup guide](docs/READTHEDOCS_SETUP.md))
+- **[Read the Docs](https://inter-agent-guard.readthedocs.io/)** — quickstart, latency, API
 - [Technical blog](docs/BLOG_POST.md)
 - **Security review**
   - [Threat model](docs/THREAT_MODEL.md)
@@ -313,7 +311,6 @@ See [training/kaggle_notebook.ipynb](training/kaggle_notebook.ipynb).
 - [REQUIREMENTS.md](docs/REQUIREMENTS.md)
 - [DESIGN.md](docs/DESIGN.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
-- [Community launch (Show HN)](docs/COMMUNITY_LAUNCH.md)
 - [Release notes v1.2.0](docs/RELEASE_NOTES_v1.2.0.md)
 - [Release notes v1.1.0](docs/RELEASE_NOTES_v1.1.0.md)
 - [Release notes v1.0.0](docs/RELEASE_NOTES_v1.0.0.md)
