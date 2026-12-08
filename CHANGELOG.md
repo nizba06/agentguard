@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- ONNX integrity check: the bytes that are SHA-256 verified are now the exact
+  bytes passed to onnxruntime (no re-open by path between check and load).
+  Repeat loads in one process skip re-hashing only when the file's path,
+  mtime, size and pinned digest are all unchanged, so a swapped model or an
+  edited `model.sha256` is always re-verified.
+
+### Fixed
+
+- No more spurious "No hash file … skipping integrity check" warning when a
+  verified model is loaded a second time in the same process.
+- CI: model-loading tests run without real weights, so coverage stays above
+  the 85% gate on checkouts without the ONNX model (CI had failed on coverage
+  since 2026-07-11).
+
+### Documentation
+
+- `OWASP_ASI_MAPPING.md`, `REQUIREMENTS.md` and the reviewer packet now use
+  the official ASI Top 10 numbering (ASI06 Memory & Context Poisoning,
+  ASI07 Insecure Inter-Agent Communication, ASI08 Cascading Failures,
+  ASI09 Human–Agent Trust Exploitation).
+- Removed drafts and launch notes that no longer apply.
+
 ## [1.2.0] - 2026-08-22
 
 ### Added

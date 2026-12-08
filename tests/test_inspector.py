@@ -67,6 +67,77 @@ def test_ml_scorer_hash_mismatch_raises(tmp_path) -> None:
         scorer.load_model(str(model_file))
 
 
+def _install_fake_model(tmp_path, content: bytes):
+    import hashlib  # noqa: PLC0415
+
+    model_file = tmp_path / "risk_scorer.onnx"
+    model_file.write_bytes(content)
+    (tmp_path / "model.sha256").write_text(
+        hashlib.sha256(content).hexdigest(), encoding="utf-8"
+    )
+    return model_file
+
+
+@pytest.fixture
+def fake_onnx_runtime(monkeypatch):
+    """Stub onnxruntime + tokenizer so load_model runs without real weights."""
+    import onnxruntime as ort  # noqa: PLC0415
+
+    session_cls = MagicMock()
+    monkeypatch.setattr(ort, "InferenceSession", session_cls)
+    monkeypatch.setattr(MLRiskScorer, "_load_tokenizer", staticmethod(lambda *a, **k: MagicMock()))
+    monkeypatch.setattr(MLRiskScorer, "_warmup", lambda self: None)
+    return session_cls
+
+
+def test_ml_scorer_rehashes_model_swapped_after_first_load(
+    tmp_path, fake_onnx_runtime
+) -> None:
+    model_file = _install_fake_model(tmp_path, b"trusted model bytes")
+    MLRiskScorer().load_model(str(model_file))
+
+    # Tamper with the file in the same process after it was verified once.
+    model_file.write_bytes(b"tampered model bytes, different size")
+    with pytest.raises(ModelIntegrityError):
+        MLRiskScorer().load_model(str(model_file))
+
+
+def test_ml_scorer_rechecks_when_hash_file_changes(tmp_path, fake_onnx_runtime) -> None:
+    model_file = _install_fake_model(tmp_path, b"trusted model bytes")
+    MLRiskScorer().load_model(str(model_file))
+
+    # Model untouched, but the pinned digest now names a different artifact
+    # (e.g. a new release's model.sha256 dropped in without the new weights).
+    (tmp_path / "model.sha256").write_text("0" * 64, encoding="utf-8")
+    with pytest.raises(ModelIntegrityError):
+        MLRiskScorer().load_model(str(model_file))
+
+
+def test_ml_scorer_reload_of_verified_model_does_not_warn_missing_hash(
+    tmp_path, fake_onnx_runtime
+) -> None:
+    model_file = _install_fake_model(tmp_path, b"trusted model bytes")
+    MLRiskScorer().load_model(str(model_file))
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        scorer = MLRiskScorer()
+        scorer.load_model(str(model_file))
+    assert scorer.is_model_loaded()
+    assert not [w for w in caught if "No hash file" in str(w.message)]
+
+
+def test_ml_scorer_session_receives_the_verified_bytes(
+    tmp_path, fake_onnx_runtime
+) -> None:
+    content = b"trusted model bytes"
+    model_file = _install_fake_model(tmp_path, content)
+    MLRiskScorer().load_model(str(model_file))
+
+    loaded_from = fake_onnx_runtime.call_args.args[0]
+    assert loaded_from == content
+
+
 def test_ml_scorer_loaded_returns_probability(tmp_path) -> None:
     tokenizer = MagicMock()
     tokenizer.return_value = {"input_ids": np.zeros((1, 512), dtype=np.int64)}

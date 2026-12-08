@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import warnings
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,13 @@ from typing import Any
 import numpy as np
 
 logger = logging.getLogger(__name__)
+
+# Full-file SHA-256 over the ONNX artifact is expensive, so a verified file is
+# remembered by (resolved path, mtime_ns, size, expected digest). Replacing the
+# model or editing model.sha256 changes the key and forces a fresh hash; only
+# an in-place rewrite that also forges the mtime and keeps the size could reuse
+# a stale entry.
+_HASH_VERIFIED: set[tuple[str, int, int, str]] = set()
 
 # Prefix rescue for buried payloads (attack at the start of a long cover).
 # Sliding windows over the whole message raised holdout FPR 0.5% → 5.8%.
@@ -67,13 +75,24 @@ class MLRiskScorer:
             msg = f"ONNX model not found: {model_path}"
             raise FileNotFoundError(msg)
 
+        # Read once through a single handle: the bytes that are hashed are the
+        # bytes handed to onnxruntime, so the file cannot be swapped between
+        # the integrity check and the load. fstat runs *after* the read, so a
+        # write that lands before or during the read shows up in the cache key.
+        with path.open("rb") as fh:
+            model_bytes = fh.read()
+            st = os.fstat(fh.fileno())
+
         hash_path = path.parent / "model.sha256"
         if hash_path.exists():
             expected = hash_path.read_text(encoding="utf-8").strip()
-            actual = hashlib.sha256(path.read_bytes()).hexdigest()
-            if actual != expected:
-                msg = f"Model integrity check failed for {model_path}"
-                raise ModelIntegrityError(msg)
+            cache_key = (str(path.resolve()), st.st_mtime_ns, st.st_size, expected)
+            if cache_key not in _HASH_VERIFIED:
+                actual = hashlib.sha256(model_bytes).hexdigest()
+                if actual != expected:
+                    msg = f"Model integrity check failed for {model_path}"
+                    raise ModelIntegrityError(msg)
+                _HASH_VERIFIED.add(cache_key)
         else:
             warnings.warn(
                 f"No hash file at {hash_path}; skipping integrity check.",
@@ -116,7 +135,7 @@ class MLRiskScorer:
         if not providers:
             providers = ["CPUExecutionProvider"]
         self._session = ort.InferenceSession(
-            str(path),
+            model_bytes,
             sess_options=sess_options,
             providers=providers,
         )
