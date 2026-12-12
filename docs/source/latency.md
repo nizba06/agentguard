@@ -20,8 +20,18 @@ inspection (below). The 15 ms figure remains the design goal for GPU/async.
 ## Rules-only (lowest latency)
 
 Omit the ONNX file and keep `require_ml_model=False` (default). Rule filter,
-Ed25519 trust, and capability manifests still run — usually well under
-the ML path.
+Ed25519 trust, and capability manifests still run. Measured with 200 clean and
+200 malicious messages (signed envelopes) on an Intel(R) Xeon(R) Processor
+running Linux 6.1.190+ (x86_64) and Python 3.11.6:
+
+| Percentile | Per-message latency |
+|------------|---------------------|
+| P50 | 0.15 ms |
+| P95 | 0.18 ms |
+| P99 | 0.20 ms |
+
+These figures include rule matching, trust verification, consistency checks,
+and audit logging; no ONNX model was loaded. Reproduce with `python benchmarks/rules_only_latency.py`.
 
 ```python
 guard = AgentGuard(
