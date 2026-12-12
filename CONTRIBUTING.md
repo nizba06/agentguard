@@ -56,6 +56,21 @@ poetry run agentguard check-manifest manifests/comms_agent.yaml
 2. Include tests for new enforcement paths and CLI commands.
 3. Update `CHANGELOG.md` under Unreleased when user-facing behavior changes.
 4. Run `poetry run pytest` and lint before requesting review.
+5. Sign off every commit (see DCO below).
+
+## Developer Certificate of Origin (DCO)
+
+Every commit must be signed off, to certify that you wrote the change or have
+the right to submit it under the project's license
+(see https://developercertificate.org/). Add the sign-off with `-s`:
+
+```bash
+git commit -s -m "Your message"
+```
+
+This adds a line like `Signed-off-by: Your Name <you@example.com>` using your
+git `user.name` and `user.email`. To sign off commits you already made on your
+branch, run `git rebase --signoff master`, then force-push the branch.
 
 ## Security
 
