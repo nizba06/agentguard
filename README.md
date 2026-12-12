@@ -53,7 +53,7 @@ Without the ONNX model, rule filtering and trust attestation still run; ML scori
 | **LangChain `AgentGuardMiddleware`** | Recommended | Official `create_agent` middleware API |
 | **Direct `inspect_*` / `wrap_mcp_tool`** | Recommended | Framework-agnostic; full control |
 | **`guard.wrap(langgraph_graph)`** | Supported | Patches compiled LangGraph nodes |
-| **CrewAI / AutoGen adapters** | Best-effort | Monkey-patch private APIs; emit a `UserWarning`; mock-tested only |
+| **CrewAI / AutoGen adapters** | Best-effort | Monkey-patch private APIs; emit a `UserWarning`. AutoGen targets the 0.2-style `ConversableAgent` hook (tested against a real `GroupChatManager` when installed); 0.4+ `autogen-agentchat` is not intercepted. |
 
 ## LangChain agents (official middleware)
 

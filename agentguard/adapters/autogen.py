@@ -1,9 +1,22 @@
 """AutoGen GroupChat adapter for AgentGuard.
 
+Supported API
+-------------
+The 0.2-style API exposes ``_process_received_message(message, sender,
+silent)`` on :class:`autogen.ConversableAgent`, inherited by
+``GroupChatManager``. This is the API shipped by ``pyautogen>=0.2,<0.3`` and
+the AG2 fork (module ``autogen``, ``ag2<1``). Pass the ``GroupChatManager``
+to :meth:`AutoGenAdapter.wrap`; the plain ``GroupChat`` object does not define
+this hook.
+
+Microsoft AutoGen 0.4+ (``autogen-agentchat``, and the ``pyautogen`` releases
+that now proxy it) removed this method. For those versions inspect messages
+in a custom ``BaseChatAgent`` or ``RoundRobinGroupChat`` wrapper, or call
+``AgentGuard.inspect_message`` directly before publishing to the runtime.
+
 .. warning::
 
-   This adapter monkey-patches the private ``_process_received_message``
-   hook and is validated primarily against mocks. Prefer
+   This adapter monkey-patches a private AutoGen hook. Prefer
    :class:`~agentguard.adapters.langchain.AgentGuardMiddleware` or direct
    ``inspect_message`` calls for production systems.
 """
@@ -28,10 +41,18 @@ class AutoGenAdapter:
     """Wraps AutoGen GroupChat to intercept messages before delivery."""
 
     def wrap(self, guard: AgentGuard, group_chat: Any) -> Any:
-        """Patch _process_received_message with AgentGuard inspection."""
+        """Patch _process_received_message with AgentGuard inspection.
+
+        Pass the AutoGen ``GroupChatManager`` (a ``ConversableAgent``
+        subclass), not the plain ``GroupChat`` object.
+        """
         warnings.warn(_FRAGILE_ADAPTER_WARNING, UserWarning, stacklevel=2)
         if not hasattr(group_chat, "_process_received_message"):
-            msg = "Expected GroupChat with _process_received_message"
+            msg = (
+                "Expected an AutoGen ConversableAgent or GroupChatManager with "
+                "_process_received_message (AutoGen 0.2/AG2 API); pass the "
+                "GroupChatManager, not the GroupChat"
+            )
             raise TypeError(msg)
         original = group_chat._process_received_message
         group_chat._process_received_message = self._wrap_process(guard, original)  # noqa: SLF001
@@ -42,19 +63,19 @@ class AutoGenAdapter:
         guard: AgentGuard,
         original_fn: Callable[..., Any],
     ) -> Callable[..., Any]:
-        def wrapper(
-            message: Any,
-            sender: Any,
-            recipient: Any,
-            *args: object,
-            **kwargs: object,
-        ) -> Any:
+        owner = getattr(original_fn, "__self__", None)
+
+        def wrapper(message: Any, sender: Any, *args: object, **kwargs: object) -> Any:
             sender_id = getattr(sender, "name", str(sender))
-            recipient_id = getattr(recipient, "name", str(recipient))
-            if isinstance(message, str):
-                text = message
+            recipient = self._recipient(args, kwargs)
+            if recipient is not None:
+                recipient_id = getattr(recipient, "name", str(recipient))
             else:
-                text = str(getattr(message, "content", message))
+                # AutoGen 0.2 calls _process_received_message(message, sender,
+                # silent); the receiving agent (the patched manager) is the
+                # recipient, and the third argument is only a print flag.
+                recipient_id = getattr(owner, "name", str(owner))
+            text = self._message_text(message)
             payload = text.encode("utf-8")
             signature = None
             if guard.enable_trust_attestation:
@@ -81,6 +102,26 @@ class AutoGenAdapter:
                     capability_result=decision.capability_result,
                     failure_reason=decision.failure_reason,
                 )
-            return original_fn(message, sender, recipient, *args, **kwargs)
+            return original_fn(message, sender, *args, **kwargs)
 
         return wrapper
+
+    @staticmethod
+    def _recipient(args: tuple[object, ...], kwargs: dict[str, object]) -> Any | None:
+        """Return an explicit recipient when the patched hook takes one."""
+        if args and hasattr(args[0], "name"):
+            return args[0]
+        candidate = kwargs.get("recipient")
+        if candidate is not None and hasattr(candidate, "name"):
+            return candidate
+        return None
+
+    @staticmethod
+    def _message_text(message: Any) -> str:
+        if isinstance(message, str):
+            return message
+        if isinstance(message, dict):
+            content = message.get("content")
+            if isinstance(content, str):
+                return content
+        return str(getattr(message, "content", message))
