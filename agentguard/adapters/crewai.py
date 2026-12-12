@@ -3,10 +3,13 @@
 .. warning::
 
    This adapter monkey-patches CrewAI private/unstable attributes
-   (``agent.execute_task``, ``tool._run``) and is validated primarily
-   against mocks. Prefer :class:`~agentguard.adapters.langchain.AgentGuardMiddleware`
-   or direct ``inspect_message`` / ``inspect_tool_output`` calls for
-   production systems.
+   (``agent.execute_task``, ``tool._run``). It is validated against both
+   mocks and a real crew (see ``tests/test_adapters.py``), but CrewAI
+   reorganises these APIs between releases: ``tool._run`` is now found on
+   ``agent.tools`` and CrewAI's pydantic models reject ordinary attribute
+   assignment, so the patch uses ``object.__setattr__``. Prefer
+   :class:`~agentguard.adapters.langchain.AgentGuardMiddleware` or direct
+   ``inspect_message`` / ``inspect_tool_output`` calls for production systems.
 """
 
 from __future__ import annotations
@@ -32,15 +35,25 @@ class CrewAIAdapter:
     def wrap(self, guard: AgentGuard, crew: Any) -> Any:
         """Patch crew agents and tools with AgentGuard interception."""
         warnings.warn(_FRAGILE_ADAPTER_WARNING, UserWarning, stacklevel=2)
-        for agent in getattr(crew, "agents", []) or []:
+        agents = getattr(crew, "agents", []) or []
+        for agent in agents:
             agent_id = getattr(agent, "role", "crew_agent")
             if hasattr(agent, "execute_task"):
                 original = agent.execute_task
-                agent.execute_task = self._wrap_agent_execute(guard, agent_id, original)
-        for tool in getattr(crew, "tools", []) or []:
+                wrapper = self._wrap_agent_execute(guard, agent_id, original)
+                object.__setattr__(agent, "execute_task", wrapper)
+        tools = list(getattr(crew, "tools", []) or [])
+        for agent in agents:
+            tools.extend(getattr(agent, "tools", []) or [])
+        seen: set[int] = set()
+        for tool in tools:
+            if id(tool) in seen:
+                continue
+            seen.add(id(tool))
             if hasattr(tool, "_run"):
                 agent_id = getattr(tool, "agent_id", "crew_tool")
-                tool._run = guard.wrap_mcp_tool(tool._run, agent_id)  # noqa: SLF001
+                wrapped = guard.wrap_mcp_tool(tool._run, agent_id)  # noqa: SLF001
+                object.__setattr__(tool, "_run", wrapped)
         return crew
 
     def _wrap_agent_execute(
