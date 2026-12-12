@@ -20,6 +20,14 @@ All notable changes to this project are documented in this file.
   the 85% gate on checkouts without the ONNX model (CI had failed on coverage
   since 2026-07-11).
 
+### Changed
+
+- AutoGen adapter now targets the 0.2-style
+  `ConversableAgent._process_received_message` hook (inherited by
+  `GroupChatManager`), and the `autogen` extra pins `pyautogen>=0.2,<0.3`.
+  Microsoft AutoGen 0.4+ (`autogen-agentchat`) removed that hook and is not
+  intercepted.
+
 ### Documentation
 
 - `OWASP_ASI_MAPPING.md`, `REQUIREMENTS.md` and the reviewer packet now use
