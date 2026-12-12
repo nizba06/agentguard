@@ -11,6 +11,10 @@ All notable changes to this project are documented in this file.
   Repeat loads in one process skip re-hashing only when the file's path,
   mtime, size and pinned digest are all unchanged, so a swapped model or an
   edited `model.sha256` is always re-verified.
+- MCP output inspector: added 4 high-precision tool-output poisoning
+  signatures (sensitive local-file read, cross-tool chaining, local-file
+  exfiltration, data-exfiltration URL) covering OWASP ASI06 Memory &
+  Context Poisoning, with matching benign-counterpart tests.
 
 ### Fixed
 
