@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Real CrewAI crew integration test for `CrewAIAdapter` in `tests/test_adapters.py`.
+  It builds a one-tool crew with a stub LLM (no API key needed), checks that a
+  clean task passes through unchanged and that a poisoned tool output is
+  quarantined, and is skipped when `crewai` is absent. Validated with
+  **CrewAI 1.15.52**.
+
+### Fixed
+
+- `CrewAIAdapter` now patches `execute_task` and `_run` with
+  `object.__setattr__` and also discovers tools from `agent.tools`. CrewAI 1.x
+  models are pydantic-based (ordinary attribute assignment is rejected) and no
+  longer expose `crew.tools`, so the previous patch silently skipped tools or
+  raised on a real crew.
+
 ### Security
 
 - ONNX integrity check: the bytes that are SHA-256 verified are now the exact
