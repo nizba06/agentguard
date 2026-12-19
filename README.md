@@ -3,7 +3,8 @@
 Inter-agent security firewall for multi-agent AI systems (LangChain, LangGraph, CrewAI, AutoGen).
 
 **PyPI:** `pip install inter-agent-guard` · **Import / CLI:** `agentguard`  
-**Docs:** [inter-agent-guard.readthedocs.io](https://inter-agent-guard.readthedocs.io/) · [Blog post](docs/BLOG_POST.md) · [Demo](https://github.com/nizba06/inter-agent-guard-demo)
+**Docs:** [inter-agent-guard.readthedocs.io](https://inter-agent-guard.readthedocs.io/) · [Blog post](docs/BLOG_POST.md) · [Demo](https://github.com/nizba06/inter-agent-guard-demo)  
+**Translations:** [Español](docs/translations/README.es.md)
 
 AgentGuard intercepts every message between agents and enforces three runtime controls:
 
