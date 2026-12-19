@@ -121,7 +121,18 @@ class AutoGenAdapter:
         if isinstance(message, str):
             return message
         if isinstance(message, dict):
+            if AutoGenAdapter._has_tool_payload(message):
+                return str(message)
             content = message.get("content")
             if isinstance(content, str):
                 return content
+        elif AutoGenAdapter._has_tool_payload(message):
+            return str(message)
         return str(getattr(message, "content", message))
+
+    @staticmethod
+    def _has_tool_payload(message: Any) -> bool:
+        fields = ("tool_calls", "tool_responses", "function_call")
+        if isinstance(message, dict):
+            return any(field in message for field in fields)
+        return any(hasattr(message, field) for field in fields)
