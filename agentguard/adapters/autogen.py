@@ -55,15 +55,21 @@ class AutoGenAdapter:
             )
             raise TypeError(msg)
         original = group_chat._process_received_message
-        group_chat._process_received_message = self._wrap_process(guard, original)  # noqa: SLF001
+        group_chat._process_received_message = self._wrap_process(  # noqa: SLF001
+            guard, original, owner=group_chat
+        )
         return group_chat
 
     def _wrap_process(
         self,
         guard: AgentGuard,
         original_fn: Callable[..., Any],
+        owner: Any = None,
     ) -> Callable[..., Any]:
-        owner = getattr(original_fn, "__self__", None)
+        # The receiving agent is the object whose method we patch. Take it from
+        # the caller: a second wrap sees a closure with no __self__.
+        if owner is None:
+            owner = getattr(original_fn, "__self__", None)
 
         def wrapper(message: Any, sender: Any, *args: object, **kwargs: object) -> Any:
             sender_id = getattr(sender, "name", str(sender))
