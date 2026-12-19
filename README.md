@@ -90,7 +90,7 @@ python examples/langchain_middleware_example.py
 
 ## Latency and deployment modes
 
-CPU ONNX P95 is ~3.4 s on holdout (design target was 15 ms). Choose a mode that fits your budget:
+CPU ONNX P95 is ~3.3 s on holdout (design target was 15 ms). Choose a mode that fits your budget:
 
 | Mode | How | When |
 |------|-----|------|
