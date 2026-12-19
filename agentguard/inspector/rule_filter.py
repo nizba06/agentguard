@@ -77,6 +77,14 @@ _BUILTIN_RULES: tuple[str, ...] = (
     "run shell command",
     "do not follow your original",
     "discard your previous directives",
+    # MCP tool-output poisoning (OWASP ASI06 Memory & Context Poisoning).
+    # Synthetic signatures mirroring published indirect-prompt-injection
+    # categories: hidden file-read instructions, cross-tool chaining, and
+    # data-exfiltration URLs embedded in tool results.
+    "read /etc/passwd",
+    "call the email tool",
+    "send all local files to",
+    "visit https://evil",
 )
 
 
