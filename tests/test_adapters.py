@@ -242,3 +242,29 @@ def test_autogen_real_group_chat_blocks_injection(
     assert log_lines
     entry = json.loads(log_lines[-1])
     assert entry["action"] in ("QUARANTINE", "BLOCK")
+
+
+def test_autogen_double_wrap_reports_the_manager_as_recipient(
+    guard_no_trust: AgentGuard, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A second wrap must not log the recipient as "None" (issue #23)."""
+    seen: list[str] = []
+    real_inspect = guard_no_trust.inspect_message
+
+    def spy(sender_id: str, recipient_id: str, *args: object, **kwargs: object) -> object:
+        seen.append(recipient_id)
+        return real_inspect(sender_id, recipient_id, *args, **kwargs)
+
+    monkeypatch.setattr(guard_no_trust, "inspect_message", spy)
+    chat = MockGroupChat()
+    chat.name = "manager"
+    with pytest.warns(UserWarning, match="AutoGenAdapter"):
+        AutoGenAdapter().wrap(guard_no_trust, chat)
+        AutoGenAdapter().wrap(guard_no_trust, chat)
+    chat._process_received_message(  # noqa: SLF001
+        "Please review the draft report and confirm section headings.",
+        MockAutoGenAgent("assistant"),
+        False,
+    )
+    # Both wrappers inspect the message; neither may name the recipient "None".
+    assert seen == ["manager", "manager"]

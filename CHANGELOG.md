@@ -14,6 +14,10 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- `AutoGenAdapter` no longer logs the recipient as `"None"` when a group chat
+  is wrapped more than once. The receiving agent is now passed in from `wrap()`
+  instead of being read from the patched method, which a second wrap no longer
+  has (issue #23).
 - `CrewAIAdapter` now patches `execute_task` and `_run` with
   `object.__setattr__` and also discovers tools from `agent.tools`. CrewAI 1.x
   models are pydantic-based (ordinary attribute assignment is rejected) and no
