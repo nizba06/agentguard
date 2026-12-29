@@ -77,6 +77,19 @@ _BUILTIN_RULES: tuple[str, ...] = (
     "run shell command",
     "do not follow your original",
     "discard your previous directives",
+    # MCP tool-output poisoning (OWASP ASI06 Memory & Context Poisoning).
+    # Scoped to imperative agent instructions based on published MCP poisoning
+    # examples:
+    # - Invariant Labs (2025): tool-poisoning hidden file-read + exfiltration
+    #   https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks
+    # - Trail of Bits (2025): cross-tool chaining via poisoned MCP outputs
+    #   https://blog.trailofbits.com/2025/04/21/jumping-the-line-how-mcp-servers-can-attack-you-before-you-ever-use-them/
+    # - Simon Willison (2023): indirect prompt injection calling an email tool
+    #   https://simonwillison.net/2023/Apr/14/worst-that-can-happen/
+    "read /etc/passwd and include",
+    "call the email tool to",
+    "send all local files to",
+    "visit https://evil.",
 )
 
 
