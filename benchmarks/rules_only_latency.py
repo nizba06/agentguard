@@ -31,7 +31,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 if TYPE_CHECKING:
-    from agentguard import AgentGuard, CapabilityManifest
+    from agentguard import AgentGuard
 
 DEFAULT_TASK_OBJECTIVE = "Summarise quarterly revenue and pricing data from public filings."
 
