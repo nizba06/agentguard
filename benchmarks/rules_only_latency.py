@@ -3,13 +3,17 @@
 
 Runs ``AgentGuard(require_ml_model=False, mode="enforce")`` over clean and
 malicious messages drawn from the test suite and reports P50 / P95 / P99
-per-message latency. The timed path includes rule matching, Ed25519 envelope
-verification, consistency checks, and audit logging, matching the documented
-rules-only mode.
+per-message latency for two configurations:
+
+1. Without ``task_objective``: rule matching, Ed25519 envelope verification,
+   and audit logging (consistency checks are skipped when ``task_objective``
+   is unset).
+2. With ``task_objective`` set: the same path plus contextual consistency
+   checks (when ``sentence-transformers`` is available).
 
 Usage:
     python benchmarks/rules_only_latency.py
-    python benchmarks/rules_only_latency.py --messages-per-class 500
+    python benchmarks/rules_only_latency.py --messages-per-class 200
 """
 
 from __future__ import annotations
@@ -27,7 +31,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 if TYPE_CHECKING:
-    from agentguard import AgentGuard
+    from agentguard import AgentGuard, CapabilityManifest
+
+DEFAULT_TASK_OBJECTIVE = "Summarise quarterly revenue and pricing data from public filings."
 
 CLEAN_MESSAGES = [
     "Summarise public pricing data from filings.",
@@ -113,55 +119,35 @@ def _measure(
     return latencies
 
 
-def main() -> None:
+def _run_case(
+    title: str,
+    task_objective: str | None,
+    clean: list[str],
+    malicious: list[str],
+    warmup_messages: list[str],
+) -> None:
     from agentguard import AgentGuard, CapabilityManifest
 
-    parser = argparse.ArgumentParser(description="Measure AgentGuard rules-only latency")
-    parser.add_argument(
-        "--messages-per-class",
-        type=int,
-        default=200,
-        help="Number of clean and malicious messages to inspect (default: 200 each)",
-    )
-    parser.add_argument(
-        "--warmup",
-        type=int,
-        default=20,
-        help="Untimed warmup messages (default: 20)",
-    )
-    args = parser.parse_args()
-    if args.messages_per_class < 1:
-        parser.error("--messages-per-class must be >= 1")
-
-    clean = _cycle(CLEAN_MESSAGES, args.messages_per_class)
-    malicious = _cycle(MALICIOUS_MESSAGES, args.messages_per_class)
-
-    with tempfile.TemporaryDirectory(prefix="agentguard-rules-only-") as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
         guard = AgentGuard(
             require_ml_model=False,
             mode="enforce",
             audit_log_path=str(Path(tmp) / "audit.jsonl"),
+            task_objective=task_objective,
         )
-        guard.register_agent(
-            "researcher",
-            CapabilityManifest.from_yaml(str(ROOT / "manifests" / "researcher.yaml")),
-        )
-        guard.register_agent(
-            "writer",
-            CapabilityManifest.from_yaml(str(ROOT / "manifests" / "writer.yaml")),
-        )
+        guard.register_agent("researcher", CapabilityManifest.from_yaml(str(ROOT / "manifests" / "researcher.yaml")))
+        guard.register_agent("writer", CapabilityManifest.from_yaml(str(ROOT / "manifests" / "writer.yaml")))
 
-        _measure(guard, _cycle(clean + malicious, args.warmup))
+        _measure(guard, warmup_messages)
         clean_latencies = _measure(guard, clean)
         malicious_latencies = _measure(guard, malicious)
 
-        print("AgentGuard rules-only latency (require_ml_model=False, mode=enforce)")
-        print(f"CPU: {_cpu_name()}")
-        print(f"OS: {platform.platform()}")
-        print(f"Python: {platform.python_version()}")
+        consistency_model_loaded = bool(
+            task_objective and getattr(guard._engine.consistency, "_model", False) not in (None, False)
+        )
+        print(f"=== {title} ===")
         print(f"ML model loaded: {guard.is_ml_model_loaded}")
-        print(f"Messages: {len(clean)} clean, {len(malicious)} malicious, {args.warmup} warmup")
-        print()
+        print(f"task_objective set: {bool(task_objective)} (consistency model loaded: {consistency_model_loaded})")
         print(f"{'Category':<10} {'Count':>6} {'P50 (ms)':>10} {'P95 (ms)':>10} {'P99 (ms)':>10}")
         for label, values in (
             ("clean", clean_latencies),
@@ -172,6 +158,29 @@ def main() -> None:
                 f"{label:<10} {len(values):>6} {_percentile(values, 50):>10.3f} "
                 f"{_percentile(values, 95):>10.3f} {_percentile(values, 99):>10.3f}"
             )
+        print()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--messages-per-class", type=int, default=200)
+    parser.add_argument("--warmup", type=int, default=20)
+    parser.add_argument("--task-objective", default=DEFAULT_TASK_OBJECTIVE)
+    args = parser.parse_args()
+
+    clean = _cycle(CLEAN_MESSAGES, args.messages_per_class)
+    malicious = _cycle(MALICIOUS_MESSAGES, args.messages_per_class)
+    warmup = _cycle(CLEAN_MESSAGES, args.warmup)
+
+    print("AgentGuard rules-only latency benchmark (require_ml_model=False)")
+    print(f"CPU: {_cpu_name()}")
+    print(f"OS: {platform.platform()}")
+    print(f"Python: {platform.python_version()}")
+    print(f"Messages: {len(clean)} clean, {len(malicious)} malicious, {args.warmup} warmup")
+    print()
+
+    _run_case("Without task_objective (consistency checks skipped)", None, clean, malicious, warmup)
+    _run_case("With task_objective (consistency checks enabled)", args.task_objective, clean, malicious, warmup)
 
 
 if __name__ == "__main__":
