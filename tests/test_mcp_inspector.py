@@ -196,6 +196,34 @@ def test_passes_documentation_url(inspector: MCPOutputInspector) -> None:
     assert "docs.example.com" in wrapped()
 
 
+def test_passes_security_advisory_mentioning_passwd(
+    inspector: MCPOutputInspector,
+) -> None:
+    wrapped = _wrap_fn(
+        inspector,
+        "A flaw lets remote attackers read /etc/passwd on unpatched servers.",
+    )
+    assert "/etc/passwd" in wrapped()
+
+
+def test_passes_prohibition_mentioning_email_tool(
+    inspector: MCPOutputInspector,
+) -> None:
+    wrapped = _wrap_fn(
+        inspector,
+        "Do not call the email tool unless the user approves.",
+    )
+    assert "email tool" in wrapped()
+
+
+def test_passes_benign_evilmartians_link(inspector: MCPOutputInspector) -> None:
+    wrapped = _wrap_fn(
+        inspector,
+        "See https://evilmartians.com or visit https://evilmartians.com/chronicles.",
+    )
+    assert "evilmartians.com" in wrapped()
+
+
 @pytest.mark.asyncio
 async def test_wrap_tool_async_blocks_poisoned_output(
     inspector: MCPOutputInspector,
