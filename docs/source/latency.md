@@ -21,8 +21,22 @@ inspection (below). The 15 ms figure remains the design goal for GPU/async.
 ## Rules-only (lowest latency)
 
 Omit the ONNX file and keep `require_ml_model=False` (default). Rule filter,
-Ed25519 trust, and capability manifests still run — usually well under
-the ML path.
+Ed25519 trust, and capability manifests still run. Contextual consistency checks
+(`all-MiniLM-L6-v2`) only run when `task_objective` is set and
+`sentence-transformers` is installed.
+
+Measured with 200 clean and 200 malicious messages (signed envelopes, 20 warmup)
+on an AMD Ryzen 7 7700 8-Core CPU running Linux (x86_64) and Python 3.12:
+
+| Configuration | P50 | P95 | P99 |
+|---------------|-----|-----|-----|
+| Without `task_objective` (rules + trust + audit) | 0.15 ms | 0.27 ms | 0.34 ms |
+| With `task_objective` (rules + trust + consistency + audit) | 7.22 ms | 20.40 ms | 37.04 ms |
+
+Results vary by hardware, OS, Python version, and whether the consistency
+embedding model is loaded (malicious messages caught by rules short-circuit
+before consistency scoring, while clean messages incur the embedding pass).
+Reproduce locally with `python benchmarks/rules_only_latency.py`.
 
 ```python
 guard = AgentGuard(
